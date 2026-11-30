@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.teamcode.config.Alliance;
+import org.firstinspires.ftc.teamcode.subsystems.RampControl;
 import org.junit.Test;
 
 /** Rule checks on the AUTO poses; they say nothing about whether the robot gets there. */
@@ -29,6 +30,12 @@ public class AutoBaseTest {
                 assertTrue(msg, p.y() - HALF >= 0 && p.y() + HALF <= W);
             }
         }
+    }
+
+    @Test
+    public void fireEndsWithTheKickerCommandedDown() {
+        assertTrue(AutoBase.FIRE_SEC >= RampControl.KICK_DELAY_SEC + RampControl.KICK_PULSE_SEC);
+        assertTrue(RampControl.volleyDone(AutoBase.FIRE_SEC));
     }
 
     @Test

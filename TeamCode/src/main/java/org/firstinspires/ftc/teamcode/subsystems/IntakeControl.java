@@ -8,7 +8,7 @@ package org.firstinspires.ftc.teamcode.subsystems;
  *   {@link #JAM_SEC}, reverse for {@link #UNJAM_SEC}, then try again. After {@link #MAX_UNJAMS}
  *   tries in a row it stops ({@link State#JAMMED}) until the driver lets go of intake.</li>
  * </ul>
- * ⚠ The conveyor is belted to the intake shaft, so a reverse also backs the conveyor up.
+ * This drives only the mouth; the ramp has its own motor ({@link RampControl}), so a mouth reverse doesn't move the ramp.
  * Every number here is a guess until the intake runs on real balls.
  */
 public class IntakeControl {

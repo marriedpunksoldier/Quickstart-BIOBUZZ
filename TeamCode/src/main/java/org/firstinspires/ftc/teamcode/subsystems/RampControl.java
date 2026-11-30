@@ -3,12 +3,31 @@ package org.firstinspires.ftc.teamcode.subsystems;
 /**
  * Ramp motor, pinch gate and kicker logic with no SDK types. The ramp keeps running when the
  * intake is full (the mouth spits, the ramp does not care), so there is deliberately no
- * {@code full} parameter. Feeding beats out, and opens the gate and raises the kicker.
+ * {@code full} parameter. Feeding beats out and opens the gate for as long as it is held.
+ * <p>
+ * <b>Kicker sequence</b> (spec: it "pushes the last ball up into the flywheel, then drops back below the
+ * ball path"): DOWN for the first {@link #KICK_DELAY_SEC} of a held feed while the open gate and the ramp
+ * deliver balls 1-3, UP for {@link #KICK_PULSE_SEC}, then DOWN again even if feed is still held. Raising it
+ * any earlier lifts ball 2 under ball 1 and blocks ball 3 (final review C1).
  */
 public final class RampControl {
     static final double FEED_POWER = 1.0;
     static final double OUT_POWER = -1.0;
     static final double IN_POWER = 1.0;
+
+    /**
+     * PLACEHOLDER, time it on the robot. The last ball (ball 4) queues about 3 pitches (3 × 72.4 mm) behind
+     * ball 1 at the path end (s 322.5 of the CAD path), so it starts near s 105. The kicker picks it up at
+     * z 234.3, s ≈ 295, so it travels about 190 mm. The Gecko surface runs 1.57 m/s (312 rpm × 60/20, r 16);
+     * a ball rolling on the far wall moves its centre at half that, 0.79 m/s, so about 0.24 s. Add about 0.06 s
+     * for the gate's 15° (Torque servo, about 0.25 s per 60°), then double the lot for Gecko slip and motor load.
+     */
+    public static final double KICK_DELAY_SEC = 0.6;
+    /**
+     * PLACEHOLDER. The 95° swing takes about 0.4 s on the Torque servo (0.25 s per 60°, no load), plus 0.1 s
+     * at UP for the flywheel to grab the ball. Lowering takes another 0.4 s after this ends.
+     */
+    public static final double KICK_PULSE_SEC = 0.5;
 
     private RampControl() { }
 
@@ -23,7 +42,13 @@ public final class RampControl {
         return feed;
     }
 
-    public static boolean kickerUp(boolean feed) {
-        return feed;
+    /** {@code feedSec} is how long feed has been held without a break. */
+    public static boolean kickerUp(boolean feed, double feedSec) {
+        return feed && feedSec >= KICK_DELAY_SEC && feedSec < KICK_DELAY_SEC + KICK_PULSE_SEC;
+    }
+
+    /** A feed held this long ran the whole sequence, so the robot should be empty. */
+    public static boolean volleyDone(double heldSec) {
+        return heldSec >= KICK_DELAY_SEC + KICK_PULSE_SEC;
     }
 }

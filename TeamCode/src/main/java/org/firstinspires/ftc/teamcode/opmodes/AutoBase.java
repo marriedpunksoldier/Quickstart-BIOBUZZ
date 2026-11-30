@@ -8,6 +8,7 @@ import org.firstinspires.ftc.teamcode.robot.RobotOpMode;
 import org.firstinspires.ftc.teamcode.subsystems.BallCounter;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.RampControl;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
 
@@ -48,7 +49,11 @@ public abstract class AutoBase extends RobotOpMode {
 
     /** Placeholder until the shot table is checked on the bench. */
     static final double SHOT_RPM = 3000;
-    /** Time-based until the column ball counter exists. */
+    /**
+     * Time-based until the column ball counter exists. Must cover the kicker sequence
+     * ({@link RampControl#KICK_DELAY_SEC} + {@link RampControl#KICK_PULSE_SEC}) so FIRE ends with the kicker
+     * commanded down; the extra 0.9 s lets it get there (about 0.4 s) before the robot drives. AutoBaseTest checks it.
+     */
     static final double FIRE_SEC = 2.0;
     static final double WEDGE_DROP_SEC = 0.5;
     static final double PULL_SEC = 1.5;
@@ -183,12 +188,12 @@ public abstract class AutoBase extends RobotOpMode {
         stepStart = getRuntime();
     }
 
-    /** Run the ramp into the flywheel: opens the pinch gate and raises the kicker ({@link Intake}). */
+    /** Run the ramp into the flywheel: opens the pinch gate, then pulses the kicker ({@link RampControl#kickerUp}). */
     protected void setFeed(boolean on) {
         wantFeed = on;
     }
 
-    /** Intake roller; stops itself at 4 balls and reverses out of jams ({@link Intake}). */
+    /** Intake mouth; spits back out at 4 balls and reverses out of jams ({@link Intake}). */
     protected void setIntake(boolean on) {
         wantIntake = on;
     }

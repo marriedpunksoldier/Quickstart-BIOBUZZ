@@ -20,7 +20,9 @@ import java.util.Locale;
  * "Field" forward is the direction the robot faced at INIT, since the start
  * pose is (0, 0, 0) until auto hands its final pose over.
  * <p>
- * gamepad1: right trigger intakes (stops at 4 balls, reverses out of jams), left trigger spits out.
+ * gamepad1: right trigger intakes (the mouth spits back out at 4 balls, reverses out of jams), left trigger
+ * spits out. Right bumper feeds: hold it for the whole kicker sequence (about 1.1 s); releasing it after that
+ * sets the ball count to 0.
  * <p>
  * gamepad2: dpad up/down corrects the ball count. Right stick X nudges the turret by hand. Otherwise the turret
  * auto-aims at our HIVE's upward CELL whenever the Limelight sees its tags,

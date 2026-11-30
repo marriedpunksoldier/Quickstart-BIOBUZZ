@@ -23,22 +23,36 @@ import com.qualcomm.robotcore.hardware.Servo;
  */
 public class Intake {
 
-    /** The motor stands up through miters and turns the other way: flip this if the roller spits balls out. */
+    /** The mouth motor drives the paddles through a 1:1 belt: flip this if the paddles spit balls out. */
     public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;
+    /** The {@code ramp} motor on the right wall; its sense is unknown: flip this if the ramp carries balls down. */
+    public static final DcMotorSimple.Direction RAMP_DIRECTION = DcMotorSimple.Direction.FORWARD;
     /** 1150 rpm × 145.1 counts/rev (goBILDA 5203-2402-0005) / 60. */
     static final double FREE_TICKS_PER_SEC = 1150 * 145.1 / 60.0;
 
     private final DcMotorEx motor;
-    /** Placeholders, tuned on the robot. */
-    public static final double GATE_OPEN = 0.7;
-    public static final double GATE_CLOSED = 0.3;
-    public static final double KICK_UP = 0.8;
-    public static final double KICK_DOWN = 0.2;
+
+    /** goBILDA Torque servo (2000-0025-0002) travel for positions 0..1. */
+    static final double SERVO_RANGE_DEG = 300;
+    /**
+     * Gate and kicker positions. <b>PLACEHOLDERS:</b> each pair spans exactly the CAD swing (gate 15°, kicker 95°)
+     * centred on 0.5, but the servo's zero and direction are unknown. Before the arms go on, bench-check each
+     * servo with its arm unscrewed from the hub: find the positions that put it at closed/open (down/up), then
+     * fit the arm. <b>Never command past the CAD swing:</b> the printed hard stops sit 0.5 mm (gate) and 0.25 mm
+     * (kicker) past it and would take the overrun from a ~25 kgf·cm servo. Here {@link #GATE_OPEN} is the open
+     * end and {@link #KICK_UP} the up end; if the bench shows a servo turns the other way, swap the pair.
+     */
+    public static final double GATE_CLOSED = 0.5 - 15 / SERVO_RANGE_DEG / 2;
+    public static final double GATE_OPEN = 0.5 + 15 / SERVO_RANGE_DEG / 2;
+    public static final double KICK_DOWN = 0.5 - 95 / SERVO_RANGE_DEG / 2;
+    public static final double KICK_UP = 0.5 + 95 / SERVO_RANGE_DEG / 2;
 
     private final DcMotorEx ramp;
     private final Servo gate;
     private final Servo kicker;
     private boolean started = false;
+    /** When the current feed started, or -1 when feed isn't held. */
+    private double feedStart = -1;
     private final DigitalChannel sensor;
     private final IntakeControl control = new IntakeControl();
     private final BallCounter counter;
@@ -51,6 +65,7 @@ public class Intake {
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         ramp = hardwareMap.get(DcMotorEx.class, "ramp");
+        ramp.setDirection(RAMP_DIRECTION);
         ramp.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         ramp.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         gate = hardwareMap.tryGet(Servo.class, "intakeGate");
@@ -67,8 +82,19 @@ public class Intake {
         if (kicker != null) kicker.setPosition(KICK_DOWN);
     }
 
-    /** Call every loop. {@code wantOut} wins over {@code wantIn}; {@code feed} wins over both on the ramp. */
+    /**
+     * Call every loop. {@code wantOut} wins over {@code wantIn}; {@code feed} wins over both on the ramp.
+     * A held feed runs the kicker sequence ({@link RampControl#kickerUp}); releasing it after the whole
+     * sequence sets the count to 0, as AUTO does after FIRE.
+     */
     public void update(double now, boolean wantIn, boolean wantOut, boolean feed) {
+        if (feed) {
+            if (feedStart < 0) feedStart = now;
+        } else if (feedStart >= 0) {
+            if (RampControl.volleyDone(now - feedStart)) counter.set(0);
+            feedStart = -1;
+        }
+        double feedSec = feed ? now - feedStart : 0;
         // The sensor drives its output high when a ball is inside its threshold.
         if (sensor != null) counter.update(sensor.getState(), IntakeControl.countsDown(control.state(), wantOut));
         boolean full = sensor != null && counter.full();
@@ -77,7 +103,7 @@ public class Intake {
         ramp.setPower(RampControl.power(wantIn, wantOut, feed));
         if (started) {
             if (gate != null) gate.setPosition(RampControl.gateOpen(feed) ? GATE_OPEN : GATE_CLOSED);
-            if (kicker != null) kicker.setPosition(RampControl.kickerUp(feed) ? KICK_UP : KICK_DOWN);
+            if (kicker != null) kicker.setPosition(RampControl.kickerUp(feed, feedSec) ? KICK_UP : KICK_DOWN);
         }
     }
 
