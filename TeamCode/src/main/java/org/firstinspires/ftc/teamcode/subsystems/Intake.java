@@ -12,7 +12,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  * ({@link IntakeControl}) and a ball count from a distance sensor at the mouth
  * ({@code intakeSensor}: a goBILDA 3124-0001-0001 laser distance sensor in digital mode on a
  * digital port, pot near its 25 mm minimum; {@link BallCounter}).
- * Without the sensor the intake still runs, but nothing stops it at 4.
+ * Without the sensor the intake still runs, but nothing stops it at 4 or spits the extra ball back out.
  * <p>
  * Two motors: the mouth ({@code intake}, {@link IntakeControl}) and the ramp ({@code ramp}, goBILDA 5203,
  * {@link RampControl}); the ramp keeps running when the mouth is full. The pinch gate
@@ -70,7 +70,7 @@ public class Intake {
     /** Call every loop. {@code wantOut} wins over {@code wantIn}; {@code feed} wins over both on the ramp. */
     public void update(double now, boolean wantIn, boolean wantOut, boolean feed) {
         // The sensor drives its output high when a ball is inside its threshold.
-        if (sensor != null) counter.update(sensor.getState(), power < 0);
+        if (sensor != null) counter.update(sensor.getState(), IntakeControl.countsDown(control.state(), wantOut));
         boolean full = sensor != null && counter.full();
         power = control.update(now, wantIn, wantOut, full, motor.getVelocity() / FREE_TICKS_PER_SEC);
         motor.setPower(power);

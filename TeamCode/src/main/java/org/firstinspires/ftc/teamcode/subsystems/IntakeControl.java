@@ -73,6 +73,16 @@ public class IntakeControl {
         return UNJAM_POWER;
     }
 
+    /**
+     * Whether a ball seen leaving the mouth counts down. Only a jam reverse or the driver's
+     * spit-out does; the FULL spit sends the rejected 5th ball back, which was never counted.
+     *
+     * @param state state after the previous update
+     */
+    public static boolean countsDown(State state, boolean wantOut) {
+        return wantOut || state == State.UNJAM || state == State.OUT;
+    }
+
     private double idle(State s, double power) {
         state = s;
         stallSince = -1;

@@ -85,4 +85,22 @@ public class IntakeControlTest {
     public void releasedIsOff() {
         assertEquals(0, new IntakeControl().update(0, false, false, false, 0), EPS);
     }
+
+    @Test
+    public void countsDownOnlyForUnjamOrDriverOut() {
+        org.junit.Assert.assertFalse(IntakeControl.countsDown(IntakeControl.State.FULL, false));
+        org.junit.Assert.assertFalse(IntakeControl.countsDown(IntakeControl.State.IN, false));
+        org.junit.Assert.assertTrue(IntakeControl.countsDown(IntakeControl.State.UNJAM, false));
+        org.junit.Assert.assertTrue(IntakeControl.countsDown(IntakeControl.State.FULL, true));
+    }
+
+    @Test
+    public void unjamWhileFullStillReverses() {
+        IntakeControl c = new IntakeControl();
+        double t = stall(c, 0, IntakeControl.JAM_SEC + DT);
+        assertEquals(IntakeControl.State.UNJAM, c.state());
+        // the count reaches 4 mid-reverse: the jam reverse still finishes
+        assertEquals(IntakeControl.UNJAM_POWER, c.update(t, true, false, true, -0.5), EPS);
+        assertEquals(IntakeControl.State.UNJAM, c.state());
+    }
 }
