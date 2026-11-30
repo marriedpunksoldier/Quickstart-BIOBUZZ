@@ -23,8 +23,7 @@ import java.util.Locale;
  * {@link Alliance#pose(Pose)}. <b>Every pose and time here is a guess until the
  * robot runs</b>; the ones marked MEASURE need the real field.
  * <p>
- * The feed and wedge have no hardware yet: {@link #setFeed} and
- * {@link #setWedge} are empty until they're wired.
+ * The wedge has no hardware yet: {@link #setWedge} is empty until it's wired.
  * Never run on a robot.
  */
 public abstract class AutoBase extends RobotOpMode {
@@ -63,6 +62,7 @@ public abstract class AutoBase extends RobotOpMode {
     private Shooter shooter;
     private Intake intake;
     private boolean wantIntake = false;
+    private boolean wantFeed = false;
     private TurretSubsystem turret;
     private LimelightSubsystem limelight;
 
@@ -93,6 +93,7 @@ public abstract class AutoBase extends RobotOpMode {
     public void start() {
         resetRuntime();
         turret.center();
+        intake.start();
         shooter.setRpm(SHOT_RPM);
         driveTo(SHOOT, Step.DRIVE_TO_SHOOT);
     }
@@ -103,7 +104,7 @@ public abstract class AutoBase extends RobotOpMode {
         turret.aimAtTarget(limelight.getTxDegrees(), limelight.hasTarget());
         if (getRuntime() > PARK_BY_SEC && step.ordinal() < Step.PARK.ordinal()) park();
         runStep(getRuntime() - stepStart);
-        intake.update(getRuntime(), wantIntake, false);
+        intake.update(getRuntime(), wantIntake, false, wantFeed);
         follower.update();
 
         telemetry.addData("Step", step);
@@ -182,8 +183,10 @@ public abstract class AutoBase extends RobotOpMode {
         stepStart = getRuntime();
     }
 
-    /** TODO: run the column drive into the flywheel. No hardware name yet. */
-    protected void setFeed(boolean on) { }
+    /** Run the ramp into the flywheel: opens the pinch gate and raises the kicker ({@link Intake}). */
+    protected void setFeed(boolean on) {
+        wantFeed = on;
+    }
 
     /** Intake roller; stops itself at 4 balls and reverses out of jams ({@link Intake}). */
     protected void setIntake(boolean on) {

@@ -86,6 +86,7 @@ public abstract class TeleopBase extends RobotOpMode {
     @Override
     public void start() {
         turret.center();   // first servo command, deliberately not in init()
+        intake.start();    // gate and kicker too
     }
 
     @Override
@@ -113,14 +114,15 @@ public abstract class TeleopBase extends RobotOpMode {
         telemetry.update();
     }
 
-    /** gamepad1 RT intakes, LT spits out; gamepad2 dpad up/down corrects the ball count. */
+    /** gamepad1 RT intakes, LT spits out, right bumper feeds the shooter; gamepad2 dpad up/down corrects the ball count. */
     private void runIntake() {
         if (gamepad2.dpad_up && !lastUp) intake.setCount(intake.count() + 1);
         if (gamepad2.dpad_down && !lastDown) intake.setCount(intake.count() - 1);
         lastUp = gamepad2.dpad_up;
         lastDown = gamepad2.dpad_down;
         intake.update(getRuntime(),
-                gamepad1.right_trigger > TRIGGER_ON, gamepad1.left_trigger > TRIGGER_ON);
+                gamepad1.right_trigger > TRIGGER_ON, gamepad1.left_trigger > TRIGGER_ON,
+                gamepad1.right_bumper);
     }
 
     /** Driver override on gamepad2 right stick X; auto-aim otherwise. */

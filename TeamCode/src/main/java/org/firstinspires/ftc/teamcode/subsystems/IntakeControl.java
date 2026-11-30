@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.subsystems;
 /**
  * Intake roller logic with no SDK types, so it runs on a plain JVM.
  * <ul>
- *   <li><b>Stop when full:</b> holding intake with 4 balls aboard gives 0 power (TU05, 5+ is a penalty).</li>
+ *   <li><b>Spit when full:</b> holding intake with 4 balls aboard reverses the mouth at {@link #FULL_POWER} (TU05, 5+ is a penalty).</li>
  *   <li><b>Jam reverse:</b> if the roller runs below {@link #JAM_FRACTION} of free speed for
  *   {@link #JAM_SEC}, reverse for {@link #UNJAM_SEC}, then try again. After {@link #MAX_UNJAMS}
  *   tries in a row it stops ({@link State#JAMMED}) until the driver lets go of intake.</li>
@@ -27,6 +27,8 @@ public class IntakeControl {
     static final double IN_POWER = 1.0;
     static final double OUT_POWER = -1.0;
     static final double UNJAM_POWER = -0.6;
+    /** Full and still holding intake: the mouth spits the extra ball back out. */
+    static final double FULL_POWER = -0.6;
 
     private State state = State.IDLE;
     private double stallSince = -1;
@@ -50,7 +52,7 @@ public class IntakeControl {
         if (full) {
             state = State.FULL;
             stallSince = -1;
-            return 0;
+            return FULL_POWER;
         }
         state = State.IN;
         if (speedFraction >= JAM_FRACTION) {

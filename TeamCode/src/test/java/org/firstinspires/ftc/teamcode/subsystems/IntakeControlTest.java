@@ -71,13 +71,14 @@ public class IntakeControlTest {
     }
 
     @Test
-    public void fullStopsIntakeButNotOuttake() {
+    public void fullReversesMouthButNotOuttake() {
         IntakeControl c = new IntakeControl();
-        assertEquals(0, c.update(0, true, false, true, 0), EPS);
+        assertEquals(IntakeControl.FULL_POWER, c.update(0, true, false, true, 0), EPS);
         assertEquals(IntakeControl.State.FULL, c.state());
         // a long time "stalled" while full is not a jam
-        assertEquals(0, c.update(5, true, false, true, 0), EPS);
-        assertEquals(IntakeControl.OUT_POWER, c.update(5.02, true, true, true, 0), EPS);
+        assertEquals(IntakeControl.FULL_POWER, c.update(2, true, false, true, 0), EPS);
+        assertEquals(IntakeControl.State.FULL, c.state());
+        assertEquals(IntakeControl.OUT_POWER, c.update(2.02, true, true, true, 0), EPS);
     }
 
     @Test
