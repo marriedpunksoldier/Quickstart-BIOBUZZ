@@ -51,8 +51,10 @@ public class Intake {
     private final Servo gate;
     private final Servo kicker;
     private boolean started = false;
-    /** When the current feed started, or -1 when feed isn't held. */
-    private double feedStart = -1;
+    /** Seconds of the current feed that counted ({@link RampControl#feedClock}); 0 when feed isn't held. */
+    private double feedClock = 0;
+    private boolean wasFeed = false;
+    private double lastNow = 0;
     private final DigitalChannel sensor;
     private final IntakeControl control = new IntakeControl();
     private final BallCounter counter;
@@ -85,26 +87,30 @@ public class Intake {
     /**
      * Call every loop. {@code wantOut} wins over {@code wantIn}; {@code feed} wins over both on the ramp.
      * A held feed runs the kicker sequence ({@link RampControl#kickerUp}); releasing it after the whole
-     * sequence sets the count to 0, as AUTO does after FIRE.
+     * sequence sets the count to 0, as AUTO does after FIRE. {@code shooterReady} (the flywheel is at speed)
+     * gates each ball: while it's false before the kick, the gate closes, the ramp holds and the clock waits.
      */
-    public void update(double now, boolean wantIn, boolean wantOut, boolean feed) {
-        if (feed) {
-            if (feedStart < 0) feedStart = now;
-        } else if (feedStart >= 0) {
-            if (RampControl.volleyDone(now - feedStart)) counter.set(0);
-            feedStart = -1;
-        }
-        double feedSec = feed ? now - feedStart : 0;
+    public void update(double now, boolean wantIn, boolean wantOut, boolean feed, boolean shooterReady) {
+        if (!feed && wasFeed && RampControl.volleyDone(feedClock)) counter.set(0);
+        feedClock = RampControl.feedClock(feedClock, wasFeed ? now - lastNow : 0, feed, shooterReady);
+        wasFeed = feed;
+        lastNow = now;
+        boolean feeding = RampControl.feeding(feed, shooterReady, feedClock);
         // The sensor drives its output high when a ball is inside its threshold.
         if (sensor != null) counter.update(sensor.getState(), IntakeControl.countsDown(control.state(), wantOut));
         boolean full = sensor != null && counter.full();
         power = control.update(now, wantIn, wantOut, full, motor.getVelocity() / FREE_TICKS_PER_SEC);
         motor.setPower(power);
-        ramp.setPower(RampControl.power(wantIn, wantOut, feed));
+        ramp.setPower(RampControl.power(wantIn, wantOut, feeding));
         if (started) {
-            if (gate != null) gate.setPosition(RampControl.gateOpen(feed) ? GATE_OPEN : GATE_CLOSED);
-            if (kicker != null) kicker.setPosition(RampControl.kickerUp(feed, feedSec) ? KICK_UP : KICK_DOWN);
+            if (gate != null) gate.setPosition(RampControl.gateOpen(feeding) ? GATE_OPEN : GATE_CLOSED);
+            if (kicker != null) kicker.setPosition(RampControl.kickerUp(feed, feedClock) ? KICK_UP : KICK_DOWN);
         }
+    }
+
+    /** The held feed has run the whole kicker sequence. */
+    public boolean volleyDone() {
+        return RampControl.volleyDone(feedClock);
     }
 
     public int count() {

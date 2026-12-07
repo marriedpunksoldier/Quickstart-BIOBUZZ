@@ -61,6 +61,36 @@ public class RampControlTest {
     }
 
     @Test
+    public void feedClockPausesBeforeTheKickWhileTheFlywheelIsSlow() {
+        assertEquals(0.2, RampControl.feedClock(0.2, 0.05, true, false), EPS);
+        assertEquals(0.25, RampControl.feedClock(0.2, 0.05, true, true), EPS);
+    }
+
+    @Test
+    public void feedClockFinishesAStartedKickEvenIfTheFlywheelDips() {
+        assertEquals(DELAY + 0.05, RampControl.feedClock(DELAY, 0.05, true, false), EPS);
+    }
+
+    @Test
+    public void feedClockResetsWhenFeedIsReleased() {
+        assertEquals(0, RampControl.feedClock(DELAY + PULSE, 0.05, false, true), EPS);
+    }
+
+    @Test
+    public void slowFlywheelClosesTheGateAndHoldsTheRampBeforeTheKick() {
+        assertFalse(RampControl.feeding(true, false, 0.2));
+        assertFalse(RampControl.gateOpen(RampControl.feeding(true, false, 0.2)));
+        assertEquals(0, RampControl.power(false, false, RampControl.feeding(true, false, 0.2)), EPS);
+    }
+
+    @Test
+    public void feedingNeedsFeedHeldAndSpeedOrAStartedKick() {
+        assertTrue(RampControl.feeding(true, true, 0));
+        assertTrue(RampControl.feeding(true, false, DELAY));
+        assertFalse(RampControl.feeding(false, true, 0));
+    }
+
+    @Test
     public void volleyCountsAsDoneOnlyAfterTheWholeSequence() {
         assertFalse(RampControl.volleyDone(DELAY + PULSE - 0.001));
         assertTrue(RampControl.volleyDone(DELAY + PULSE));

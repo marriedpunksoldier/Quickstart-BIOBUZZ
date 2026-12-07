@@ -109,7 +109,7 @@ public abstract class AutoBase extends RobotOpMode {
         turret.aimAtTarget(limelight.getTxDegrees(), limelight.hasTarget());
         if (getRuntime() > PARK_BY_SEC && step.ordinal() < Step.PARK.ordinal()) park();
         runStep(getRuntime() - stepStart);
-        intake.update(getRuntime(), wantIntake, false, wantFeed);
+        intake.update(getRuntime(), wantIntake, false, wantFeed, shooter.atSpeed());
         follower.update();
 
         telemetry.addData("Step", step);
@@ -135,7 +135,8 @@ public abstract class AutoBase extends RobotOpMode {
                 }
                 break;
             case FIRE:
-                if (t < FIRE_SEC) break;
+                // A slow flywheel pauses the volley, so wait for it too; the forced PARK caps the wait.
+                if (t < FIRE_SEC || !intake.volleyDone()) break;
                 setFeed(false);
                 intake.setCount(0);   // time-based volley: assume it emptied
                 volleys++;

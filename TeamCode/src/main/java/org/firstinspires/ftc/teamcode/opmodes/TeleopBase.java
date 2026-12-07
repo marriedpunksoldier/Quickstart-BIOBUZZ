@@ -124,7 +124,8 @@ public abstract class TeleopBase extends RobotOpMode {
         lastDown = gamepad2.dpad_down;
         intake.update(getRuntime(),
                 gamepad1.right_trigger > TRIGGER_ON, gamepad1.left_trigger > TRIGGER_ON,
-                gamepad1.right_bumper);
+                gamepad1.right_bumper,
+                true);   // TODO: shooter.atSpeed() once TeleOp drives the flywheel (it has no Shooter yet)
     }
 
     /** Driver override on gamepad2 right stick X; auto-aim otherwise. */

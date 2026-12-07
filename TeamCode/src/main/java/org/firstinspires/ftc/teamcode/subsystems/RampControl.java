@@ -42,7 +42,23 @@ public final class RampControl {
         return feed;
     }
 
-    /** {@code feedSec} is how long feed has been held without a break. */
+    /**
+     * Next value of the feed clock, which {@link #kickerUp} and {@link #volleyDone} read. It runs only while
+     * feed is held, and before the kick only while the flywheel is at speed, so a slow flywheel pauses the
+     * volley instead of launching the next ball short. A started kick finishes: dropping the arm mid-swing
+     * would only drop the last ball back.
+     */
+    public static double feedClock(double clock, double dt, boolean feed, boolean ready) {
+        if (!feed) return 0;
+        return ready || clock >= KICK_DELAY_SEC ? clock + dt : clock;
+    }
+
+    /** Whether the gate and ramp feed balls now: same rule as {@link #feedClock}. */
+    public static boolean feeding(boolean feed, boolean ready, double clock) {
+        return feed && (ready || clock >= KICK_DELAY_SEC);
+    }
+
+    /** {@code feedSec} is the feed clock ({@link #feedClock}). */
     public static boolean kickerUp(boolean feed, double feedSec) {
         return feed && feedSec >= KICK_DELAY_SEC && feedSec < KICK_DELAY_SEC + KICK_PULSE_SEC;
     }
