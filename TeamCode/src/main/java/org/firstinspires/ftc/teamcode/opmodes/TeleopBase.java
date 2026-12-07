@@ -9,6 +9,7 @@ import org.firstinspires.ftc.teamcode.robot.RobotOpMode;
 import org.firstinspires.ftc.teamcode.subsystems.DriveUtils;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
 
 import java.util.Locale;
@@ -22,9 +23,10 @@ import java.util.Locale;
  * <p>
  * gamepad1: right trigger intakes (the mouth spits back out at 4 balls, reverses out of jams), left trigger
  * spits out. Right bumper feeds: hold it for the whole kicker sequence (about 1.1 s); releasing it after that
- * sets the ball count to 0.
+ * sets the ball count to 0. Each ball waits for the flywheel to be at speed, so feed does nothing with it off.
  * <p>
- * gamepad2: dpad up/down corrects the ball count. Right stick X nudges the turret by hand. Otherwise the turret
+ * gamepad2: right bumper toggles the flywheel (off at start, {@link AutoBase#SHOT_RPM} when on). Dpad up/down
+ * corrects the ball count. Right stick X nudges the turret by hand. Otherwise the turret
  * auto-aims at our HIVE's upward CELL whenever the Limelight sees its tags,
  * and holds still when it doesn't.
  * <p>
@@ -60,7 +62,8 @@ public abstract class TeleopBase extends RobotOpMode {
     protected LimelightSubsystem limelight;
     protected TurretSubsystem turret;
     protected Intake intake;
-    private boolean lastUp, lastDown;
+    protected Shooter shooter;
+    private boolean lastUp, lastDown, lastFlywheel, flywheelOn;
 
     protected TeleopBase(Alliance alliance) {
         super(alliance);
@@ -72,6 +75,7 @@ public abstract class TeleopBase extends RobotOpMode {
         limelight = new LimelightSubsystem(hardwareMap, alliance);
         turret = new TurretSubsystem(hardwareMap);
         intake = new Intake(hardwareMap, 0);   // no hand-off from AUTO yet: fix with gamepad2 dpad
+        shooter = new Shooter(hardwareMap);    // first command in loop(), on the drivers' toggle
         follower.setPose(startingPose());
         // Nothing moves in INIT: G403 forbids powered movement before TELEOP.
         telemetry.addData("Alliance", alliance);
@@ -95,6 +99,8 @@ public abstract class TeleopBase extends RobotOpMode {
     public void loop() {
         limelight.update();
         aimTurret();
+        runFlywheel();
+        shooter.update();   // indicator light: green = at speed, safe to feed
         runIntake();
 
         // driveOrHold latches the current pose when the sticks are released and
@@ -112,8 +118,24 @@ public abstract class TeleopBase extends RobotOpMode {
         telemetry.addData("tx", String.format(Locale.US, "%.1f deg", limelight.getTxDegrees()));
         telemetry.addData("Turret", String.format(Locale.US, "%.1f deg %s",
                 turret.getAngleDeg(), turret.isLockedOn() ? "LOCKED" : ""));
+        telemetry.addData("Flywheel", String.format(Locale.US, "%.0f / %.0f rpm %s",
+                shooter.getRpm(), flywheelOn ? AutoBase.SHOT_RPM : 0, shooter.atSpeed() ? "READY" : ""));
         telemetry.addData("Intake", intake.state() + (intake.hasSensor() ? " balls " + intake.count() : " (no sensor)"));
         telemetry.update();
+    }
+
+    /** gamepad2 right bumper toggles the flywheel between off and {@link AutoBase#SHOT_RPM}. */
+    private void runFlywheel() {
+        if (gamepad2.right_bumper && !lastFlywheel) {
+            flywheelOn = !flywheelOn;
+            shooter.setRpm(flywheelOn ? AutoBase.SHOT_RPM : 0);
+        }
+        lastFlywheel = gamepad2.right_bumper;
+    }
+
+    @Override
+    public void stop() {
+        shooter.setRpm(0);
     }
 
     /** gamepad1 RT intakes, LT spits out, right bumper feeds the shooter; gamepad2 dpad up/down corrects the ball count. */
@@ -124,8 +146,7 @@ public abstract class TeleopBase extends RobotOpMode {
         lastDown = gamepad2.dpad_down;
         intake.update(getRuntime(),
                 gamepad1.right_trigger > TRIGGER_ON, gamepad1.left_trigger > TRIGGER_ON,
-                gamepad1.right_bumper,
-                true);   // TODO: shooter.atSpeed() once TeleOp drives the flywheel (it has no Shooter yet)
+                gamepad1.right_bumper, shooter.atSpeed());
     }
 
     /** Driver override on gamepad2 right stick X; auto-aim otherwise. */

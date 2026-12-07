@@ -110,6 +110,7 @@ public abstract class AutoBase extends RobotOpMode {
         if (getRuntime() > PARK_BY_SEC && step.ordinal() < Step.PARK.ordinal()) park();
         runStep(getRuntime() - stepStart);
         intake.update(getRuntime(), wantIntake, false, wantFeed, shooter.atSpeed());
+        shooter.update();   // indicator light
         follower.update();
 
         telemetry.addData("Step", step);
