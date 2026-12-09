@@ -18,8 +18,9 @@ public final class RampControl {
     /**
      * PLACEHOLDER, time it on the robot. The last ball (ball 4) queues about 3 pitches (3 × 72.4 mm) behind
      * ball 1 at the path end (s 322.5 of the CAD path), so it starts near s 105. The kicker picks it up at
-     * z 234.3, s ≈ 295, so it travels about 190 mm. The Gecko surface runs 1.57 m/s (312 rpm × 60/20, r 16);
-     * a ball rolling on the far wall moves its centre at half that, 0.79 m/s, so about 0.24 s. Add about 0.06 s
+     * z 234.3, s ≈ 295, so it travels about 190 mm. The Gecko surface runs 1.93 m/s (1150 rpm on 1:1 miters,
+     * r 16; CAD 2026-12-08, was 1.57 on the 312); a ball rolling on the far wall moves its centre at half that,
+     * 0.96 m/s, so about 0.2 s. Add about 0.06 s
      * for the gate's 15° (Torque servo, about 0.25 s per 60°), then double the lot for Gecko slip and motor load.
      */
     public static final double KICK_DELAY_SEC = 0.6;
