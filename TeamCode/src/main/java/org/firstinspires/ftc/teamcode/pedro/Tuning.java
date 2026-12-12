@@ -25,7 +25,8 @@ public class Tuning {
 
     @Tuner
     public static Procedure pinpointTuner() {
-        return new PinpointTuner();
+        // The drivetrain enables the AUTOMATIC offsets option (robot spins itself); without it only MANUAL runs.
+        return new PinpointTuner(h -> new Mecanum(h, Constants.drivetrainConfig()));
     }
 
     @Tuner

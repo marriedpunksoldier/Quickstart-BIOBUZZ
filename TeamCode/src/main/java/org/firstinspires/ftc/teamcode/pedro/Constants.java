@@ -73,16 +73,17 @@ public class Constants {
 
     /**
      * Pinpoint odometry. Pod type and directions from PinpointTuner 2026-12-12; the
-     * Odometry Test passed. Offsets from CAD, because the tuner's AUTOMATIC offsets
-     * came out ~0 (run while the mecanum wheels were in the wrong corners).
+     * Odometry Test passed. Offsets from the AUTOMATIC spin (Tuning must pass the
+     * drivetrain, or only the by-hand MANUAL method is offered).
      */
     public static PinpointConfig localizerConfig() {
         return new PinpointConfig(c -> {
             c.name.set("pinpoint");
             c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-            // CAD (chassis_base.py): forward pod wheel 31 mm right of centre, strafe pod 96 mm behind.
-            c.xPodOffset.set(-1.22);
-            c.yPodOffset.set(-3.78);
+            // PinpointTuner AUTOMATIC (robot spins itself), 2026-12-12. y agrees with CAD (crossbar 96 mm behind,
+            // -3.78); x suggests the pods are swapped vs chassis_base.py (forward pod on the left, CAD's +46 mm spot).
+            c.xPodOffset.set(2.128865612512131);
+            c.yPodOffset.set(-3.4075767186985724);
             c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
             c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
             c.globalDistanceUnit.set(DistanceUnit.INCH);
