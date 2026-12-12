@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode.pedro;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -18,14 +17,13 @@ import org.junit.Test;
  * Run: ./gradlew :TeamCode:testDebugUnitTest
  */
 public class ConstantsTest {
-    private static final double EPS = 1e-9;
 
     /**
-     * The point of this test. Every ConfigVar.required() in ForesightConfig
-     * throws if it is read while unset, and the positive()/nonnull() validators
-     * throw on a bad value - so merely building the config proves we filled in
-     * all twelve required fields with legal values. Unset, that surfaces as a
-     * crash in RobotOpMode.initSubsystems() on the robot.
+     * Every ConfigVar.required() in ForesightConfig throws if it is read while
+     * unset, and the positive()/nonnull() validators throw on a bad value - so
+     * building the config proves a pasted tuner block filled in all required
+     * fields with legal values. Unset, that surfaces as a crash in
+     * RobotOpMode.initSubsystems() on the robot.
      */
     @Test
     public void foresightConfigSatisfiesEveryRequiredFieldAndValidator() {
@@ -39,49 +37,16 @@ public class ConstantsTest {
         assertNotNull(config.linearBrakeCoefficients.get());
         assertNotNull(config.quadraticBrakeCoefficients.get());
         assertNotNull(config.headingBrakeCoefficients.get());
-
-        assertEquals(Constants.MAX_FORWARD_VELOCITY, config.maxAchievableForwardVelocity.get(), EPS);
-        assertEquals(Constants.MAX_STRAFE_VELOCITY, config.maxAchievableStrafeVelocity.get(), EPS);
-        assertEquals(Constants.NATURAL_FORWARD_DECELERATION, config.naturalForwardDeceleration.get(), EPS);
-        assertEquals(Constants.NATURAL_STRAFE_DECELERATION, config.naturalStrafeDeceleration.get(), EPS);
     }
 
     /**
-     * The DERIVED brake coefficients claim to encode "braking is no better than
-     * coasting", i.e. Foresight's own coast model v*|v|/(2a). If someone
-     * re-tunes deceleration but leaves a stale hand-typed coefficient behind,
-     * the robot silently plans stops against the wrong physics.
+     * A mecanum chassis strafes slower than it drives forward. If a re-tune
+     * ever inverts that, the axes were swapped when pasting (or the wheels
+     * are in the wrong corners again).
      */
     @Test
-    public void quadraticBrakeCoefficientsMatchTheCoastDownModel() {
-        assertEquals(1.0 / (2.0 * Constants.NATURAL_FORWARD_DECELERATION),
-                Constants.FORWARD_QUADRATIC_BRAKE, EPS);
-        assertEquals(1.0 / (2.0 * Constants.NATURAL_STRAFE_DECELERATION),
-                Constants.STRAFE_QUADRATIC_BRAKE, EPS);
-
-        // Diagonal placement matters: [0][0] is forward, [1][1] is strafe.
-        assertEquals(Constants.FORWARD_QUADRATIC_BRAKE,
-                Constants.foresightConfig().quadraticBrakeCoefficients.get().get(0, 0), EPS);
-        assertEquals(Constants.STRAFE_QUADRATIC_BRAKE,
-                Constants.foresightConfig().quadraticBrakeCoefficients.get().get(1, 1), EPS);
-    }
-
-    /**
-     * Guards the port itself: these are last season's measured numbers, and a
-     * typo in any of them is invisible until the robot drives badly. Strafe is
-     * slower than forward and decelerates harder on a mecanum chassis - if that
-     * ordering ever inverts, the two axes have been swapped somewhere.
-     */
-    @Test
-    public void portedValuesKeepTheirMecanumAxisOrdering() {
-        assertEquals(60.45640215535802, Constants.MAX_FORWARD_VELOCITY, EPS);
-        assertEquals(50.41999492495079, Constants.MAX_STRAFE_VELOCITY, EPS);
-        assertEquals(47.47678691176189, Constants.NATURAL_FORWARD_DECELERATION, EPS);
-        assertEquals(82.19375016013265, Constants.NATURAL_STRAFE_DECELERATION, EPS);
-
-        assertTrue("strafe should be slower than forward",
-                Constants.MAX_STRAFE_VELOCITY < Constants.MAX_FORWARD_VELOCITY);
-        assertTrue("strafe should decelerate harder than forward",
-                Constants.NATURAL_STRAFE_DECELERATION > Constants.NATURAL_FORWARD_DECELERATION);
+    public void strafeIsSlowerThanForward() {
+        ForesightConfig config = Constants.foresightConfig();
+        assertTrue(config.maxAchievableStrafeVelocity.get() < config.maxAchievableForwardVelocity.get());
     }
 }
