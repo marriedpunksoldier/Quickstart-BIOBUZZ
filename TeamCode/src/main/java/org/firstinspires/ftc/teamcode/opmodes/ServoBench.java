@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -16,6 +17,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Intake;
  * B = send it back to 0.5. Step slowly and stop when the arm nears its printed stop.
  * Copy the readings into {@link Intake}'s GATE_OPEN / KICK_UP (and GATE_CLOSED / KICK_DOWN).
  */
+@Disabled // re-enable: delete this line
 @TeleOp(name = "Servo Bench", group = "Test")
 public class ServoBench extends OpMode {
 

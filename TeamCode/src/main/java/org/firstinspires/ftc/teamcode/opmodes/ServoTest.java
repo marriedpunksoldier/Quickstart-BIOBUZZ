@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -15,6 +16,7 @@ import org.firstinspires.ftc.teamcode.subsystems.RampControl;
  * (gate opens, kicker rises after {@link RampControl#KICK_DELAY_SEC} for {@link RampControl#KICK_PULSE_SEC},
  * then drops even while held). START puts the gate closed and the kicker down.
  */
+@Disabled // re-enable: delete this line
 @TeleOp(name = "Servo Test", group = "Test")
 public class ServoTest extends OpMode {
 
