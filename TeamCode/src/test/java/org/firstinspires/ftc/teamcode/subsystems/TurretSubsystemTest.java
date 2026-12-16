@@ -36,7 +36,7 @@ public class TurretSubsystemTest {
 
     @Test
     public void clampsAtServoLimits() {
-        assertEquals(0.0, TurretSubsystem.nextPosition(0.01, 40.0), EPS);
-        assertEquals(1.0, TurretSubsystem.nextPosition(0.99, -40.0), EPS);
+        assertEquals(TurretSubsystem.TURRET_MIN, TurretSubsystem.nextPosition(TurretSubsystem.TURRET_MIN + 0.01, 40.0), EPS);
+        assertEquals(TurretSubsystem.TURRET_MAX, TurretSubsystem.nextPosition(TurretSubsystem.TURRET_MAX - 0.01, -40.0), EPS);
     }
 }

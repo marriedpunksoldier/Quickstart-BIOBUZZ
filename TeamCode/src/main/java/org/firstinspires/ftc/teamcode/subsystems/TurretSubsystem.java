@@ -22,9 +22,14 @@ import com.qualcomm.robotcore.hardware.Servo;
  */
 public class TurretSubsystem {
 
+    /**
+     * Measured on the robot with Turret Bench (2026-12-15): 0.5 faces the front, 0.7 is the left limit,
+     * 0.3 the right. Higher = left. The mesh has ~0.03 of lash: center reads 0.48 coming back from the
+     * left and 0.51 from the right.
+     */
     public static final double TURRET_CENTER = 0.5;
-    public static final double TURRET_MIN = 0.0;
-    public static final double TURRET_MAX = 1.0;
+    public static final double TURRET_MIN = 0.3;
+    public static final double TURRET_MAX = 0.7;
 
     /** 176T ring / 64T pinion, measured from goBILDA's STEP file. */
     public static final double GEAR_RATIO = 176.0 / 64.0;
