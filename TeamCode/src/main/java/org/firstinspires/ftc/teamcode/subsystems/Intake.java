@@ -16,7 +16,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  * <p>
  * Two motors: the mouth ({@code intake}, {@link IntakeControl}) and the ramp ({@code ramp}, goBILDA 5203,
  * {@link RampControl}); the ramp keeps running when the mouth is full. The pinch gate
- * ({@code intakeGate}) and kicker ({@code intakeKicker}) are servos, both optional ({@code tryGet}).
+ * ({@code gate}) and kicker ({@code kicker}) are servos, both optional ({@code tryGet}).
  * <b>G403/G304:</b> neither servo is commanded until {@link #start()}; before that {@link #update} leaves them alone.
  * <p>
  * Never run on a robot.
@@ -32,20 +32,16 @@ public class Intake {
 
     private final DcMotorEx motor;
 
-    /** goBILDA Torque servo (2000-0025-0002) travel for positions 0..1. */
-    static final double SERVO_RANGE_DEG = 300;
     /**
-     * Gate and kicker positions. <b>PLACEHOLDERS:</b> each pair spans exactly the CAD swing (gate 15°, kicker 95°)
-     * centred on 0.5, but the servo's zero and direction are unknown. Before the arms go on, bench-check each
-     * servo with its arm unscrewed from the hub: find the positions that put it at closed/open (down/up), then
-     * fit the arm. <b>Never command past the CAD swing:</b> the printed hard stops sit 0.5 mm (gate) and 0.25 mm
-     * (kicker) past it and would take the overrun from a ~25 kgf·cm servo. Here {@link #GATE_OPEN} is the open
-     * end and {@link #KICK_UP} the up end; if the bench shows a servo turns the other way, swap the pair.
+     * Gate and kicker positions, measured on the robot with Servo Bench (2026-12-15; arms fitted at 0.5 with
+     * the servo programmer). <b>Never command past them:</b> the printed hard stops sit just beyond and would
+     * take the overrun from a ~25 kgf·cm servo. Re-measure with Servo Bench if an arm is refitted.
      */
-    public static final double GATE_CLOSED = 0.5 - 15 / SERVO_RANGE_DEG / 2;
-    public static final double GATE_OPEN = 0.5 + 15 / SERVO_RANGE_DEG / 2;
-    public static final double KICK_DOWN = 0.5 - 95 / SERVO_RANGE_DEG / 2;
-    public static final double KICK_UP = 0.5 + 95 / SERVO_RANGE_DEG / 2;
+    /** Closed = in the ball path, holding the column back; open = swung out of the path to feed. */
+    public static final double GATE_CLOSED = 0.53;
+    public static final double GATE_OPEN = 0.47;
+    public static final double KICK_DOWN = 0.40;
+    public static final double KICK_UP = 0.74;
 
     private final DcMotorEx ramp;
     private final Servo gate;
@@ -70,8 +66,8 @@ public class Intake {
         ramp.setDirection(RAMP_DIRECTION);
         ramp.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         ramp.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        gate = hardwareMap.tryGet(Servo.class, "intakeGate");
-        kicker = hardwareMap.tryGet(Servo.class, "intakeKicker");
+        gate = hardwareMap.tryGet(Servo.class, "gate");
+        kicker = hardwareMap.tryGet(Servo.class, "kicker");
         sensor = hardwareMap.tryGet(DigitalChannel.class, "intakeSensor");
         if (sensor != null) sensor.setMode(DigitalChannel.Mode.INPUT);
         counter = new BallCounter(startCount);
