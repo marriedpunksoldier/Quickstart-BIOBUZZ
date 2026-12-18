@@ -11,7 +11,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  * The intake roller (goBILDA 5203 1150 rpm, {@code intake}) with jam reverse
  * ({@link IntakeControl}) and a ball count from a distance sensor at the mouth
  * ({@code intakeSensor}: a goBILDA 3124-0001-0001 laser distance sensor in digital mode on a
- * digital port, pot near its 25 mm minimum; {@link BallCounter}).
+ * digital port, dial set to about 40 mm before mounting (the pad covers it); {@link BallCounter}).
  * Without the sensor the intake still runs, but nothing stops it at 4 or spits the extra ball back out.
  * <p>
  * Two motors: the mouth ({@code intake}, {@link IntakeControl}) and the ramp ({@code ramp}, goBILDA 5203,
