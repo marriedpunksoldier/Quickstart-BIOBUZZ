@@ -10,7 +10,7 @@ import org.firstinspires.ftc.teamcode.subsystems.BallCounter;
  * Bench check for the mouth ball sensor (goBILDA 3124-0001-0001, digital mode, {@code intakeSensor}).
  * Moves nothing. Not a competition OpMode.
  * <p>
- * Set the dial BEFORE mounting: the pad covers the dial and the LED. Hold a target 40 mm from the lens and
+ * Set the dial BEFORE mounting: the pad covers the dial and the LED. Hold a target 50 mm from the lens and
  * turn the dial until this just changes to BALL; it should clear a little farther out. Then pass balls by
  * hand: each one should add exactly 1. gamepad1 A = count back to 0.
  * If it never changes, the sensor is on the port's other channel, or the dial is in its analog zone (blue LED).
