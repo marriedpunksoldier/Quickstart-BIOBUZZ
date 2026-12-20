@@ -15,7 +15,58 @@ public class AutoBaseTest {
     private static final double W = Alliance.FIELD_SIZE;
     private static final double HALF = AutoBase.HALF_ROBOT;
     private static final Pose[] POSES = {
-            AutoBase.START, AutoBase.SHOOT, AutoBase.FLOWER_APPROACH, AutoBase.FLOWER, AutoBase.PARK};
+            AutoBase.START, AutoBase.SHOOT, AutoBase.SHOOT_AUDIENCE, AutoBase.FLOWER_APPROACH, AutoBase.FLOWER,
+            AutoBase.PARK};
+
+    @Test
+    public void tipCountsOnlyOnceTheStartingDownCellStaysOnTop() {
+        AutoBase.TipWatch w = new AutoBase.TipWatch();
+        w.update(AutoBase.START_UP_CELL, 0.0);
+        w.update(AutoBase.START_DOWN_CELL, 1.0);             // swinging past level
+        w.update(-1, 1.2);                                   // tags lost mid-swing: keep the timer
+        assertTrue(!w.tipped());
+        w.update(AutoBase.START_DOWN_CELL, 1.0 + AutoBase.TIP_SETTLE_SEC);
+        assertTrue(w.tipped());
+        assertTrue(w.shootAudienceSide());
+    }
+
+    @Test
+    public void bounceBackRestartsTheSettleTimer() {
+        AutoBase.TipWatch w = new AutoBase.TipWatch();
+        w.update(AutoBase.START_DOWN_CELL, 0.0);
+        w.update(AutoBase.START_UP_CELL, 0.3);
+        w.update(AutoBase.START_DOWN_CELL, 0.4);
+        w.update(AutoBase.START_DOWN_CELL, 0.4 + AutoBase.TIP_SETTLE_SEC - 0.01);
+        assertTrue(!w.tipped());
+    }
+
+    @Test
+    public void startingCellStillUpMeansShootTheRearSideAgain() {
+        AutoBase.TipWatch w = new AutoBase.TipWatch();
+        w.update(AutoBase.START_UP_CELL, 5.0);
+        assertTrue(!w.shootAudienceSide());
+    }
+
+    @Test
+    public void noTagsAtAllAssumesTheTip() {
+        // 4 POLLEN + the 3 NECTAR is past the calibrated 3 + 3 (setup guide section 12).
+        assertTrue(new AutoBase.TipWatch().shootAudienceSide());
+    }
+
+    @Test
+    public void startingUpCellIsIndexOneForBothAlliances() {
+        // LimelightSubsystem cell 1: Blue 42-45 (rear), Red 34-37 (audience); both start up (setup guide section 11).
+        assertEquals(1, AutoBase.START_UP_CELL);
+        assertEquals(0, AutoBase.START_DOWN_CELL);
+    }
+
+    @Test
+    public void audienceShotFacesTheOtherCellFromInsideTheShotTable() {
+        Pose s = AutoBase.SHOOT_AUDIENCE;
+        double range = Math.hypot(AutoBase.CELL_X - s.x(), AutoBase.CELL_Y_AUDIENCE - s.y());
+        assertTrue("range " + range, range >= 36 && range <= 92);
+        assertEquals(Math.atan2(AutoBase.CELL_Y_AUDIENCE - s.y(), AutoBase.CELL_X - s.x()), s.heading(), 1e-9);
+    }
 
     @Test
     public void everyPoseKeepsTheWholeRobotOnOurSideAndInTheField() {

@@ -35,11 +35,23 @@ public abstract class AutoBase extends RobotOpMode {
     /** Blue's starting upward CELL (the rear one, tags 42-45), centre in plan. */
     static final double CELL_X = Alliance.FIELD_SIZE / 2 + 12.75;  // HIVE centres 25.5 in apart
     static final double CELL_Y = Alliance.FIELD_SIZE / 2 + 9.42;   // CELLs 18.84 in apart
+    /** The same HIVE's other (audience) CELL, which comes up after the first TIP. */
+    static final double CELL_Y_AUDIENCE = Alliance.FIELD_SIZE / 2 - 9.42;
+
+    /** {@link LimelightSubsystem#getTargetCell()} index of the CELL that starts up (both alliances), and the other. */
+    static final int START_UP_CELL = 1;
+    static final int START_DOWN_CELL = 0;
+    /** The other CELL must stay on top this long to count as TIPPED (the HIVE swing is damped). Guess: MEASURE. */
+    static final double TIP_SETTLE_SEC = 0.5;
+    /** Most we wait at SHOOT for the TIP after the first volley. Guess: MEASURE (~3.5 s swing). */
+    static final double TIP_WAIT_SEC = 3.0;
 
     /** Against the rear wall on tile D6, facing the audience. MEASURE: keep clear of the rear FLOWER (G304.D). */
     static final Pose START = blue(84, Alliance.FIELD_SIZE - HALF_ROBOT, 270);
     /** ~38 in from the CELL, inside the shot table's 36-92 in. */
-    static final Pose SHOOT = aimedAt(100, 114);
+    static final Pose SHOOT = aimedAt(100, 114, CELL_Y);
+    /** SHOOT reflected across the HIVE, for the audience CELL once the HIVE has TIPPED. */
+    static final Pose SHOOT_AUDIENCE = aimedAt(100, Alliance.FIELD_SIZE - 114, CELL_Y_AUDIENCE);
     /** MEASURE: the Blue FLOWER on the right wall; wedge stowed, about 8 in short of it. */
     static final Pose FLOWER_APPROACH = blue(119, 94.3, 0);
     /** MEASURE: robot pose with the wedge tongue under the FLOWER's bottom ball. */
@@ -62,7 +74,7 @@ public abstract class AutoBase extends RobotOpMode {
     /** Give up whatever we're doing and PARK; AUTO is 30 s. */
     static final double PARK_BY_SEC = 25.0;
 
-    enum Step { DRIVE_TO_SHOOT, AIM, FIRE, DRIVE_TO_FLOWER, DROP_WEDGE, PULL_FLOWER, PARK, DONE }
+    enum Step { DRIVE_TO_SHOOT, AIM, FIRE, TIP_CHECK, DRIVE_TO_FLOWER, DROP_WEDGE, PULL_FLOWER, PARK, DONE }
 
     private Shooter shooter;
     private Intake intake;
@@ -74,6 +86,7 @@ public abstract class AutoBase extends RobotOpMode {
     private Step step;
     private double stepStart;
     private int volleys = 0;
+    private final TipWatch tipWatch = new TipWatch();
 
     protected AutoBase(Alliance alliance) {
         super(alliance);
@@ -106,6 +119,7 @@ public abstract class AutoBase extends RobotOpMode {
     @Override
     public void loop() {
         limelight.update();
+        tipWatch.update(limelight.getTargetCell(), getRuntime());
         turret.aimAtTarget(limelight.getTxDegrees(), limelight.hasTarget());
         if (getRuntime() > PARK_BY_SEC && step.ordinal() < Step.PARK.ordinal()) park();
         runStep(getRuntime() - stepStart);
@@ -115,6 +129,7 @@ public abstract class AutoBase extends RobotOpMode {
 
         telemetry.addData("Step", step);
         telemetry.addData("Volleys", volleys);
+        telemetry.addData("HIVE", (tipWatch.tipped() ? "TIPPED" : "not tipped") + ", top CELL " + limelight.getTargetTags());
         telemetry.addData("Pose", follower.pose());
         telemetry.addData("Flywheel", String.format(Locale.US, "%.0f / %.0f rpm %s",
                 shooter.getRpm(), SHOT_RPM, shooter.atSpeed() ? "READY" : ""));
@@ -142,8 +157,12 @@ public abstract class AutoBase extends RobotOpMode {
                 intake.setCount(0);   // time-based volley: assume it emptied
                 volleys++;
                 // The robot now holds 0, so the wedge may tip a full stack in (G407, TU05).
-                if (volleys == 1) driveTo(FLOWER_APPROACH, Step.DRIVE_TO_FLOWER);
+                if (volleys == 1) enter(Step.TIP_CHECK);
                 else park();
+                break;
+            case TIP_CHECK:
+                // Stay where the camera can see both CELLs until the TIP settles (or we give up waiting).
+                if (tipWatch.tipped() || t > TIP_WAIT_SEC) driveTo(FLOWER_APPROACH, Step.DRIVE_TO_FLOWER);
                 break;
             case DRIVE_TO_FLOWER:
                 if (arrived) {
@@ -161,7 +180,8 @@ public abstract class AutoBase extends RobotOpMode {
                     setIntake(false);
                     // The wedge tips 4 in touching, which the mouth sensor can't split.
                     intake.setCount(BallCounter.LIMIT);
-                    driveTo(SHOOT, Step.DRIVE_TO_SHOOT);
+                    // TIPPED: the audience CELL is up now, so shoot it from its own side.
+                    driveTo(tipWatch.shootAudienceSide() ? SHOOT_AUDIENCE : SHOOT, Step.DRIVE_TO_SHOOT);
                 }
                 break;
             case PARK:
@@ -207,8 +227,32 @@ public abstract class AutoBase extends RobotOpMode {
         return new Pose(x, y, Math.toRadians(headingDeg));
     }
 
-    /** A pose at (x, y) with the robot's front pointing at the starting CELL. */
-    static Pose aimedAt(double x, double y) {
-        return new Pose(x, y, Math.atan2(CELL_Y - y, CELL_X - x));
+    /** A pose at (x, y) with the robot's front pointing at the CELL at (CELL_X, cellY). */
+    static Pose aimedAt(double x, double y, double cellY) {
+        return new Pose(x, y, Math.atan2(cellY - y, CELL_X - x));
+    }
+
+    /**
+     * Tells from the Limelight whether our HIVE has TIPPED: the CELL that started down must stay
+     * the higher one for {@link #TIP_SETTLE_SEC}. Frames with no tags (-1) keep the timer running,
+     * since the swing can take the tags out of view.
+     */
+    static final class TipWatch {
+        private double downCellTopSince = -1;
+        private boolean tipped = false;
+        private int lastSeen = -1;
+
+        void update(int topCell, double now) {
+            if (topCell >= 0) lastSeen = topCell;
+            if (topCell == START_UP_CELL) downCellTopSince = -1;
+            if (topCell != START_DOWN_CELL || tipped) return;
+            if (downCellTopSince < 0) downCellTopSince = now;
+            if (now - downCellTopSince >= TIP_SETTLE_SEC) tipped = true;
+        }
+
+        boolean tipped() { return tipped; }
+
+        /** Only a starting CELL seen still on top says no TIP; with no tags we trust the 3 + 3 calibration. */
+        boolean shootAudienceSide() { return tipped || lastSeen != START_UP_CELL; }
     }
 }
