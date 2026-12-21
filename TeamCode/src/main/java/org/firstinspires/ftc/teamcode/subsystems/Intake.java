@@ -23,10 +23,10 @@ import com.qualcomm.robotcore.hardware.Servo;
  */
 public class Intake {
 
-    /** The mouth motor drives the paddles through a 1:1 belt: flip this if the paddles spit balls out. */
-    public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;
-    /** The {@code mainIntake} (ramp) motor on the right wall; its sense is unknown: flip this if the ramp carries balls down. */
-    public static final DcMotorSimple.Direction RAMP_DIRECTION = DcMotorSimple.Direction.FORWARD;
+    /** Checked on the robot with Mechanism Test (2026-12-21): FORWARD spat balls out, so it is reversed. */
+    public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.REVERSE;
+    /** The {@code mainIntake} (ramp) motor. Checked on the robot 2026-12-21: FORWARD carried balls down, so it is reversed. */
+    public static final DcMotorSimple.Direction RAMP_DIRECTION = DcMotorSimple.Direction.REVERSE;
     /** 1150 rpm × 145.1 counts/rev (goBILDA 5203-2402-0005) / 60. */
     static final double FREE_TICKS_PER_SEC = 1150 * 145.1 / 60.0;
 
