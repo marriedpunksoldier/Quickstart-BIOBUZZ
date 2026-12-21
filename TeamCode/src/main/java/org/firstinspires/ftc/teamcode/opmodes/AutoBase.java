@@ -11,6 +11,7 @@ import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.RampControl;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.Wedge;
 
 import java.util.Locale;
 
@@ -24,7 +25,6 @@ import java.util.Locale;
  * {@link Alliance#pose(Pose)}. <b>Every pose and time here is a guess until the
  * robot runs</b>; the ones marked MEASURE need the real field.
  * <p>
- * The wedge has no hardware yet: {@link #setWedge} is empty until it's wired.
  * Never run on a robot.
  */
 public abstract class AutoBase extends RobotOpMode {
@@ -69,18 +69,21 @@ public abstract class AutoBase extends RobotOpMode {
     static final double FIRE_SEC = 2.0;
     static final double WEDGE_DROP_SEC = 0.5;
     static final double PULL_SEC = 1.5;
+    /** Raise the wedge after this long even if the robot hasn't finished backing out of the FLOWER. Guess. */
+    static final double BACK_OFF_SEC = 1.5;
     /** Fire anyway if the turret hasn't locked on by then (e.g. no Limelight). */
     static final double AIM_TIMEOUT_SEC = 1.0;
     /** Give up whatever we're doing and PARK; AUTO is 30 s. */
     static final double PARK_BY_SEC = 25.0;
 
-    enum Step { DRIVE_TO_SHOOT, AIM, FIRE, TIP_CHECK, DRIVE_TO_FLOWER, DROP_WEDGE, PULL_FLOWER, PARK, DONE }
+    enum Step { DRIVE_TO_SHOOT, AIM, FIRE, TIP_CHECK, DRIVE_TO_FLOWER, DROP_WEDGE, PULL_FLOWER, BACK_OFF, PARK, DONE }
 
     private Shooter shooter;
     private Intake intake;
     private boolean wantIntake = false;
     private boolean wantFeed = false;
     private TurretSubsystem turret;
+    private Wedge wedge;
     private LimelightSubsystem limelight;
 
     private Step step;
@@ -98,10 +101,12 @@ public abstract class AutoBase extends RobotOpMode {
         shooter = new Shooter(hardwareMap);
         intake = new Intake(hardwareMap, BallCounter.LIMIT);   // starts with 4 pre-loads
         turret = new TurretSubsystem(hardwareMap);
+        wedge = new Wedge(hardwareMap);
         limelight = new LimelightSubsystem(hardwareMap, alliance);
         follower.setPose(alliance.pose(START));
         // Nothing moves in INIT (G304: motionless after INIT).
         telemetry.addData("Alliance", alliance);
+        telemetry.addData("Wedge", wedge.isConnected() ? "OK" : "NOT FOUND");
         telemetry.addData("Limelight", limelight.isConnected()
                 ? "OK" : "NOT FOUND (" + limelight.getInitError() + ") - will fire unaimed");
         telemetry.update();
@@ -112,6 +117,7 @@ public abstract class AutoBase extends RobotOpMode {
         resetRuntime();
         turret.center();
         intake.start();
+        setWedge(false);   // hold it stowed
         shooter.setRpm(SHOT_RPM);
         driveTo(SHOOT, Step.DRIVE_TO_SHOOT);
     }
@@ -121,7 +127,8 @@ public abstract class AutoBase extends RobotOpMode {
         limelight.update();
         tipWatch.update(limelight.getTargetCell(), getRuntime());
         turret.aimAtTarget(limelight.getTxDegrees(), limelight.hasTarget());
-        if (getRuntime() > PARK_BY_SEC && step.ordinal() < Step.PARK.ordinal()) park();
+        // BACK_OFF finishes first: it gets the wedge out of the FLOWER, then this parks.
+        if (getRuntime() > PARK_BY_SEC && step != Step.BACK_OFF && step.ordinal() < Step.PARK.ordinal()) park();
         runStep(getRuntime() - stepStart);
         intake.update(getRuntime(), wantIntake, false, wantFeed, shooter.atSpeed());
         shooter.update();   // indicator light
@@ -175,7 +182,10 @@ public abstract class AutoBase extends RobotOpMode {
                 if (t > WEDGE_DROP_SEC) driveTo(FLOWER, Step.PULL_FLOWER);
                 break;
             case PULL_FLOWER:
-                if (arrived && t > PULL_SEC) {
+                if (arrived && t > PULL_SEC) backOff();
+                break;
+            case BACK_OFF:
+                if (arrived || t > BACK_OFF_SEC) {
                     setWedge(false);
                     setIntake(false);
                     // The wedge tips 4 in touching, which the mouth sensor can't split.
@@ -192,7 +202,16 @@ public abstract class AutoBase extends RobotOpMode {
         }
     }
 
+    /** Back out with the wedge still down: raising it under the FLOWER would hit the FLOWER. */
+    private void backOff() {
+        driveTo(FLOWER_APPROACH, Step.BACK_OFF);
+    }
+
     private void park() {
+        if (step == Step.PULL_FLOWER) {
+            backOff();
+            return;
+        }
         setFeed(false);
         setIntake(false);
         setWedge(false);
@@ -220,8 +239,10 @@ public abstract class AutoBase extends RobotOpMode {
         wantIntake = on;
     }
 
-    /** TODO: FLOWER wedge servo, down = true. No hardware name yet. */
-    protected void setWedge(boolean down) { }
+    /** FLOWER wedge, down = true ({@link Wedge}). */
+    protected void setWedge(boolean down) {
+        wedge.setDown(down);
+    }
 
     static Pose blue(double x, double y, double headingDeg) {
         return new Pose(x, y, Math.toRadians(headingDeg));

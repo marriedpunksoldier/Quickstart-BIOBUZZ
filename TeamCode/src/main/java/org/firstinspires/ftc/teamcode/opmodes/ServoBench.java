@@ -1,11 +1,13 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Wedge;
 
 /**
  * Bench check for the wedge, pinch gate and kicker servos: which way they turn, and their real
@@ -15,8 +17,9 @@ import org.firstinspires.ftc.teamcode.subsystems.Intake;
  * arm off or resting mid-swing, hands clear.
  * gamepad1: A = next servo, B = send it to 0.5 (always the first command), then dpad up/down = step 0.01.
  * Step slowly and stop when the arm nears its printed stop.
- * Gate and kicker readings go into {@link Intake}'s GATE_* / KICK_*; the wedge has no constants yet.
+ * Gate and kicker readings go into {@link Intake}'s GATE_* / KICK_*, the wedge's into {@link Wedge}.
  */
+@Disabled // re-enable: delete this line
 @TeleOp(name = "Servo Bench", group = "Test")
 public class ServoBench extends OpMode {
 
@@ -24,7 +27,7 @@ public class ServoBench extends OpMode {
     static final double ZERO = 0.5;
 
     private final String[] names = {"wedge", "gate", "kicker"};
-    private final String[] inCode = {"none yet", Intake.GATE_CLOSED + " / " + Intake.GATE_OPEN,
+    private final String[] inCode = {Wedge.DOWN + " / " + Wedge.STOWED, Intake.GATE_CLOSED + " / " + Intake.GATE_OPEN,
             Intake.KICK_DOWN + " / " + Intake.KICK_UP};
     private final Servo[] servos = new Servo[names.length];
     private final double[] pos = {ZERO, ZERO, ZERO};

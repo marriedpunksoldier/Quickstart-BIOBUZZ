@@ -11,6 +11,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.Wedge;
 
 import java.util.Locale;
 
@@ -26,7 +27,8 @@ import java.util.Locale;
  * sets the ball count to 0. Each ball waits for the flywheel to be at speed, so feed does nothing with it off.
  * <p>
  * gamepad2: right bumper toggles the flywheel (off at start, {@link AutoBase#SHOT_RPM} when on). Dpad up/down
- * corrects the ball count. Right stick X nudges the turret by hand. Otherwise the turret
+ * corrects the ball count. Hold left bumper for the FLOWER wedge down; releasing it stows it, so back out of
+ * the FLOWER first. Right stick X nudges the turret by hand. Otherwise the turret
  * auto-aims at our HIVE's upward CELL whenever the Limelight sees its tags,
  * and holds still when it doesn't.
  * <p>
@@ -63,6 +65,7 @@ public abstract class TeleopBase extends RobotOpMode {
     protected TurretSubsystem turret;
     protected Intake intake;
     protected Shooter shooter;
+    protected Wedge wedge;
     private boolean lastUp, lastDown, lastFlywheel, flywheelOn;
 
     protected TeleopBase(Alliance alliance) {
@@ -76,6 +79,7 @@ public abstract class TeleopBase extends RobotOpMode {
         turret = new TurretSubsystem(hardwareMap);
         intake = new Intake(hardwareMap, 0);   // no hand-off from AUTO yet: fix with gamepad2 dpad
         shooter = new Shooter(hardwareMap);    // first command in loop(), on the drivers' toggle
+        wedge = new Wedge(hardwareMap);
         follower.setPose(startingPose());
         // Nothing moves in INIT: G403 forbids powered movement before TELEOP.
         telemetry.addData("Alliance", alliance);
@@ -93,6 +97,7 @@ public abstract class TeleopBase extends RobotOpMode {
     public void start() {
         turret.center();   // first servo command, deliberately not in init()
         intake.start();    // gate and kicker too
+        wedge.setDown(false);   // hold it stowed
     }
 
     @Override
@@ -102,6 +107,7 @@ public abstract class TeleopBase extends RobotOpMode {
         runFlywheel();
         shooter.update();   // indicator light: green = at speed, safe to feed
         runIntake();
+        wedge.setDown(gamepad2.left_bumper);   // hold = down, release = stowed
 
         // driveOrHold latches the current pose when the sticks are released and
         // the robot has stopped, so defenders can't shove us off our spot. It
@@ -120,6 +126,7 @@ public abstract class TeleopBase extends RobotOpMode {
                 turret.getAngleDeg(), turret.isLockedOn() ? "LOCKED" : ""));
         telemetry.addData("Flywheel", String.format(Locale.US, "%.0f / %.0f rpm %s",
                 shooter.getRpm(), flywheelOn ? AutoBase.SHOT_RPM : 0, shooter.atSpeed() ? "READY" : ""));
+        telemetry.addData("Wedge", !wedge.isConnected() ? "NOT FOUND" : gamepad2.left_bumper ? "DOWN" : "stowed");
         telemetry.addData("Intake", intake.state() + (intake.hasSensor() ? " balls " + intake.count() : " (no sensor)"));
         telemetry.update();
     }
