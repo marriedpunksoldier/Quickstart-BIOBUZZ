@@ -8,13 +8,13 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 
 /**
- * The intake roller (goBILDA 5203 1150 rpm, {@code intake}) with jam reverse
+ * The intake roller (goBILDA 5203 1150 rpm, {@code frontIntake}) with jam reverse
  * ({@link IntakeControl}) and a ball count from a distance sensor at the mouth
  * ({@code intakeSensor}: a goBILDA 3124-0001-0001 laser distance sensor in digital mode on a
  * digital port, dial set to 50 mm before mounting (the pad covers it); {@link BallCounter}).
  * Without the sensor the intake still runs, but nothing stops it at 4 or spits the extra ball back out.
  * <p>
- * Two motors: the mouth ({@code intake}, {@link IntakeControl}) and the ramp ({@code ramp}, goBILDA 5203,
+ * Two motors: the mouth ({@code frontIntake}, {@link IntakeControl}) and the ramp ({@code mainIntake}, goBILDA 5203,
  * {@link RampControl}); the ramp keeps running when the mouth is full. The pinch gate
  * ({@code gate}) and kicker ({@code kicker}) are servos, both optional ({@code tryGet}).
  * <b>G403/G304:</b> neither servo is commanded until {@link #start()}; before that {@link #update} leaves them alone.
@@ -25,7 +25,7 @@ public class Intake {
 
     /** The mouth motor drives the paddles through a 1:1 belt: flip this if the paddles spit balls out. */
     public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;
-    /** The {@code ramp} motor on the right wall; its sense is unknown: flip this if the ramp carries balls down. */
+    /** The {@code mainIntake} (ramp) motor on the right wall; its sense is unknown: flip this if the ramp carries balls down. */
     public static final DcMotorSimple.Direction RAMP_DIRECTION = DcMotorSimple.Direction.FORWARD;
     /** 1150 rpm × 145.1 counts/rev (goBILDA 5203-2402-0005) / 60. */
     static final double FREE_TICKS_PER_SEC = 1150 * 145.1 / 60.0;
@@ -57,12 +57,12 @@ public class Intake {
     private double power = 0;
 
     public Intake(HardwareMap hardwareMap, int startCount) {
-        motor = hardwareMap.get(DcMotorEx.class, "intake");
+        motor = hardwareMap.get(DcMotorEx.class, "frontIntake");
         motor.setDirection(DIRECTION);
         // Plain power; the encoder still reports velocity for jam detection.
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        ramp = hardwareMap.get(DcMotorEx.class, "ramp");
+        ramp = hardwareMap.get(DcMotorEx.class, "mainIntake");
         ramp.setDirection(RAMP_DIRECTION);
         ramp.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         ramp.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
