@@ -7,6 +7,10 @@ import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+
+import java.util.Locale;
+
 /**
  * The intake roller (goBILDA 5203 1150 rpm, {@code frontIntake}) with jam reverse
  * ({@link IntakeControl}) and a ball count from a distance sensor at the mouth
@@ -27,8 +31,9 @@ public class Intake {
     public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.REVERSE;
     /** The {@code mainIntake} (ramp) motor. Checked on the robot 2026-12-21: FORWARD carried balls down, so it is reversed. */
     public static final DcMotorSimple.Direction RAMP_DIRECTION = DcMotorSimple.Direction.REVERSE;
-    /** 1150 rpm × 145.1 counts/rev (goBILDA 5203-2402-0005) / 60. */
-    static final double FREE_TICKS_PER_SEC = 1150 * 145.1 / 60.0;
+    /** goBILDA 5203-2402-0005, 1150 rpm: both intake motors. */
+    private static final double COUNTS_PER_REV = 145.1;
+    static final double FREE_TICKS_PER_SEC = 1150 * COUNTS_PER_REV / 60.0;
 
     private final DcMotorEx motor;
 
@@ -138,6 +143,17 @@ public class Intake {
     public void setCount(int n) {
         counter.set(n);
         if (n >= 2) loadClock = RampControl.GATE_PASS_SEC;   // ball 1 must be above the gate already
+    }
+
+    public static final String LOG_HEADER =
+            "sec,sensor,balls,gate_open,front_power,front_rpm,front_amps,main_power,main_rpm,main_amps,state";
+
+    /** One {@link #LOG_HEADER} row. Reads both motor currents, which costs a few ms: for tests, not matches. */
+    public String logRow(double now) {
+        return String.format(Locale.US, "%.3f,%d,%d,%d,%.2f,%.0f,%.2f,%.2f,%.0f,%.2f,%s", now,
+                sensor != null && sensor.getState() ? 1 : 0, counter.count(), gateOpen ? 1 : 0,
+                power, motor.getVelocity() * 60 / COUNTS_PER_REV, motor.getCurrent(CurrentUnit.AMPS),
+                rampPower, ramp.getVelocity() * 60 / COUNTS_PER_REV, ramp.getCurrent(CurrentUnit.AMPS), state());
     }
 
     public boolean hasSensor() {

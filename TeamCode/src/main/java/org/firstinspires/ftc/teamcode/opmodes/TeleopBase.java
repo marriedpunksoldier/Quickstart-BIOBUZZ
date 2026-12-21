@@ -5,6 +5,7 @@ import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.teamcode.config.Alliance;
+import org.firstinspires.ftc.teamcode.robot.CsvLog;
 import org.firstinspires.ftc.teamcode.robot.RobotOpMode;
 import org.firstinspires.ftc.teamcode.subsystems.DriveUtils;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -61,12 +62,16 @@ public abstract class TeleopBase extends RobotOpMode {
     /** Trigger pull that counts as pressed. */
     private static final double TRIGGER_ON = 0.5;
 
+    /** Saves an intake log every run ({@link CsvLog}). Set to false for competition: it slows the loop a little. */
+    private static final boolean LOG_INTAKE = true;
+
     protected LimelightSubsystem limelight;
     protected TurretSubsystem turret;
     protected Intake intake;
     protected Shooter shooter;
     protected Wedge wedge;
     private boolean lastUp, lastDown, lastFlywheel, flywheelOn;
+    private CsvLog log;
 
     protected TeleopBase(Alliance alliance) {
         super(alliance);
@@ -98,6 +103,7 @@ public abstract class TeleopBase extends RobotOpMode {
         turret.center();   // first servo command, deliberately not in init()
         intake.start();    // gate and kicker too
         wedge.setDown(false);   // hold it stowed
+        if (LOG_INTAKE) log = new CsvLog("intake", Intake.LOG_HEADER);
     }
 
     @Override
@@ -108,6 +114,10 @@ public abstract class TeleopBase extends RobotOpMode {
         shooter.update();   // indicator light: green = at speed, safe to feed
         runIntake();
         wedge.setDown(gamepad2.left_bumper);   // hold = down, release = stowed
+        if (log != null) {
+            log.line(intake.logRow(getRuntime()));
+            telemetry.addData("Log", log.status());
+        }
 
         // driveOrHold latches the current pose when the sticks are released and
         // the robot has stopped, so defenders can't shove us off our spot. It
@@ -144,6 +154,7 @@ public abstract class TeleopBase extends RobotOpMode {
     @Override
     public void stop() {
         shooter.setRpm(0);
+        if (log != null) log.close();
     }
 
     /** gamepad1 RT intakes, LT spits out, right bumper feeds the shooter; gamepad2 dpad up/down corrects the ball count. */
