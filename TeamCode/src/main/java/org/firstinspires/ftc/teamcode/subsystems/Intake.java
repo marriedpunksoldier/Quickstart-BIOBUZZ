@@ -15,7 +15,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  * Without the sensor the intake still runs, but nothing stops it at 4 or spits the extra ball back out.
  * <p>
  * Two motors: the mouth ({@code frontIntake}, {@link IntakeControl}) and the ramp ({@code mainIntake}, goBILDA 5203,
- * {@link RampControl}); the ramp keeps running when the mouth is full. The pinch gate
+ * {@link RampControl}); the ramp stops once the 4th ball is seated. The pinch gate
  * ({@code gate}) and kicker ({@code kicker}) are servos, both optional ({@code tryGet}).
  * <b>G403/G304:</b> neither servo is commanded until {@link #start()}; before that {@link #update} leaves them alone.
  * <p>
@@ -47,10 +47,15 @@ public class Intake {
     private final Servo gate;
     private final Servo kicker;
     private boolean started = false;
+    private boolean gateOpen = false;
     /** Seconds of the current feed that counted ({@link RampControl#feedClock}); 0 when feed isn't held. */
     private double feedClock = 0;
     private boolean wasFeed = false;
-    private double lastNow = 0;
+    private double lastNow = Double.NaN;
+    /** {@link RampControl#loadClock} and {@link RampControl#seatClock}, and the ramp power they integrate. */
+    private double loadClock;
+    private double seatClock;
+    private double rampPower = 0;
     private final DigitalChannel sensor;
     private final IntakeControl control = new IntakeControl();
     private final BallCounter counter;
@@ -71,12 +76,15 @@ public class Intake {
         sensor = hardwareMap.tryGet(DigitalChannel.class, "intakeSensor");
         if (sensor != null) sensor.setMode(DigitalChannel.Mode.INPUT);
         counter = new BallCounter(startCount);
+        // Pre-loads are placed by hand: ball 1 above the gate, the rest below it.
+        loadClock = startCount > 0 ? RampControl.GATE_PASS_SEC : 0;
+        seatClock = counter.full() ? RampControl.SEAT_SEC : 0;
     }
 
-    /** Call from the OpMode's {@code start()}: first gate and kicker commands (closed, down). */
+    /** Call from the OpMode's {@code start()}: first gate and kicker commands (gate as {@link #update} would, kicker down). */
     public void start() {
         started = true;
-        if (gate != null) gate.setPosition(GATE_CLOSED);
+        setGate(RampControl.gateOpen(false, false, sensor != null, loadClock));
         if (kicker != null) kicker.setPosition(KICK_DOWN);
     }
 
@@ -88,7 +96,8 @@ public class Intake {
      */
     public void update(double now, boolean wantIn, boolean wantOut, boolean feed, boolean shooterReady) {
         if (!feed && wasFeed && RampControl.volleyDone(feedClock)) counter.set(0);
-        feedClock = RampControl.feedClock(feedClock, wasFeed ? now - lastNow : 0, feed, shooterReady);
+        double dt = Double.isNaN(lastNow) ? 0 : now - lastNow;
+        feedClock = RampControl.feedClock(feedClock, wasFeed ? dt : 0, feed, shooterReady);
         wasFeed = feed;
         lastNow = now;
         boolean feeding = RampControl.feeding(feed, shooterReady, feedClock);
@@ -97,11 +106,23 @@ public class Intake {
         boolean full = sensor != null && counter.full();
         power = control.update(now, wantIn, wantOut, full, motor.getVelocity() / FREE_TICKS_PER_SEC);
         motor.setPower(power);
-        ramp.setPower(RampControl.power(wantIn, wantOut, feeding));
+        loadClock = RampControl.loadClock(loadClock, dt, counter.count(), rampPower);
+        seatClock = RampControl.seatClock(seatClock, dt, full, rampPower);
+        rampPower = RampControl.power(wantIn, wantOut, feeding, RampControl.seated(seatClock));
+        ramp.setPower(rampPower);
         if (started) {
-            if (gate != null) gate.setPosition(RampControl.gateOpen(feeding) ? GATE_OPEN : GATE_CLOSED);
+            setGate(RampControl.gateOpen(feeding, wantOut, sensor != null, loadClock));
             if (kicker != null) kicker.setPosition(RampControl.kickerUp(feed, feedClock) ? KICK_UP : KICK_DOWN);
         }
+    }
+
+    private void setGate(boolean open) {
+        gateOpen = open;
+        if (gate != null) gate.setPosition(open ? GATE_OPEN : GATE_CLOSED);
+    }
+
+    public boolean isGateOpen() {
+        return gateOpen;
     }
 
     /** The held feed has run the whole kicker sequence. */
@@ -116,6 +137,7 @@ public class Intake {
     /** After a volley, or when the drivers correct a miscount. */
     public void setCount(int n) {
         counter.set(n);
+        if (n >= 2) loadClock = RampControl.GATE_PASS_SEC;   // ball 1 must be above the gate already
     }
 
     public boolean hasSensor() {

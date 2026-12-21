@@ -81,7 +81,7 @@ public class MechanismTest extends OpMode {
         boolean feed = gamepad1.right_bumper && gateLive && kickerLive;
         if (!feed) held.reset();
         double t = held.seconds();
-        boolean g = feed ? RampControl.gateOpen(true) : gateOpen;
+        boolean g = feed || gateOpen;
         boolean k = feed ? RampControl.kickerUp(true, t) : kickerUp;
         if (gateLive && gate != null) gate.setPosition(g ? Intake.GATE_OPEN : Intake.GATE_CLOSED);
         if (kickerLive && kicker != null) kicker.setPosition(k ? Intake.KICK_UP : Intake.KICK_DOWN);

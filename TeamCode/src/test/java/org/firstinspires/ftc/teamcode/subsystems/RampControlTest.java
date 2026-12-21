@@ -10,25 +10,77 @@ public class RampControlTest {
     private static final double EPS = 1e-9;
 
     @Test
-    public void runsWhenFullAndIntaking() {
-        assertEquals(1.0, RampControl.power(true, false, false), EPS);
+    public void stopsOnceFullAndSeatedButStillFeedsAndSpits() {
+        assertEquals(1.0, RampControl.power(true, false, false, false), EPS);
+        assertEquals(0, RampControl.power(true, false, false, true), EPS);
+        assertEquals(1.0, RampControl.power(true, false, true, true), EPS);
+        assertEquals(-1.0, RampControl.power(true, true, false, true), EPS);
+    }
+
+    private static final double PASS = RampControl.GATE_PASS_SEC;
+
+    private static boolean gate(double loadClock) {
+        return RampControl.gateOpen(false, false, true, loadClock);
+    }
+
+    @Test
+    public void gateStaysOpenUntilTheFirstBallHasPassedIt() {
+        double clock = RampControl.loadClock(0, 5.0, 0, 1);   // ramp running empty
+        assertTrue(gate(clock));
+        clock = RampControl.loadClock(clock, PASS / 2, 1, 1);
+        assertTrue(gate(clock));
+        clock = RampControl.loadClock(clock, PASS / 2 + 0.001, 1, 1);
+        assertFalse(gate(clock));
+        assertFalse(gate(RampControl.loadClock(clock, 1.0, 2, 1)));
+    }
+
+    @Test
+    public void aStoppedRampPausesTheGateDelay() {
+        assertEquals(0.1, RampControl.loadClock(0.1, 3.0, 1, 0), EPS);
+    }
+
+    @Test
+    public void reversingTheRampUndoesTheGateDelay() {
+        assertTrue(gate(RampControl.loadClock(PASS, PASS / 2, 1, -1)));
+        assertEquals(0, RampControl.loadClock(PASS, 10.0, 1, -1), EPS);
+    }
+
+    @Test
+    public void anEmptyRobotReopensTheGate() {
+        assertTrue(gate(RampControl.loadClock(PASS, 0.02, 0, 0)));
+    }
+
+    @Test
+    public void withoutTheSensorTheGateStaysClosedUntilFeedOrOut() {
+        assertFalse(RampControl.gateOpen(false, false, false, 0));
+        assertTrue(RampControl.gateOpen(true, false, false, 0));
+        assertTrue(RampControl.gateOpen(false, true, false, PASS));
+    }
+
+    @Test
+    public void rampRunsBrieflyAfterTheFourthBallThenSeats() {
+        double t = RampControl.seatClock(0, 0.02, true, 1);
+        assertFalse(RampControl.seated(t));
+        t = RampControl.seatClock(t, RampControl.SEAT_SEC, true, 1);
+        assertTrue(RampControl.seated(t));
+        assertTrue(RampControl.seated(RampControl.seatClock(t, 5.0, true, 0)));
+        assertFalse(RampControl.seated(RampControl.seatClock(t, 0.02, false, 1)));
     }
 
     @Test
     public void feedWinsOverOut() {
-        assertEquals(1.0, RampControl.power(true, true, true), EPS);
-        assertTrue(RampControl.gateOpen(true));
+        assertEquals(1.0, RampControl.power(true, true, true, false), EPS);
+        assertTrue(RampControl.gateOpen(true, false, true, PASS));
     }
 
     @Test
     public void idleHolds() {
-        assertEquals(0, RampControl.power(false, false, false), EPS);
-        assertFalse(RampControl.gateOpen(false));
+        assertEquals(0, RampControl.power(false, false, false, false), EPS);
     }
 
     @Test
     public void outReverses() {
-        assertEquals(-1.0, RampControl.power(false, true, false), EPS);
+        assertEquals(-1.0, RampControl.power(false, true, false, false), EPS);
     }
 
     private static final double DELAY = RampControl.KICK_DELAY_SEC;
@@ -79,8 +131,8 @@ public class RampControlTest {
     @Test
     public void slowFlywheelClosesTheGateAndHoldsTheRampBeforeTheKick() {
         assertFalse(RampControl.feeding(true, false, 0.2));
-        assertFalse(RampControl.gateOpen(RampControl.feeding(true, false, 0.2)));
-        assertEquals(0, RampControl.power(false, false, RampControl.feeding(true, false, 0.2)), EPS);
+        assertFalse(RampControl.gateOpen(RampControl.feeding(true, false, 0.2), false, true, PASS));
+        assertEquals(0, RampControl.power(false, false, RampControl.feeding(true, false, 0.2), false), EPS);
     }
 
     @Test

@@ -1,9 +1,12 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
 /**
- * Ramp motor, pinch gate and kicker logic with no SDK types. The ramp keeps running when the
- * intake is full (the mouth spits, the ramp does not care), so there is deliberately no
- * {@code full} parameter. Feeding beats out and opens the gate for as long as it is held.
+ * Ramp motor, pinch gate and kicker logic with no SDK types. Feeding beats out and opens the gate for as
+ * long as it is held.
+ * <p>
+ * <b>Loading 4</b> (robot test 2026-12-21): ball 1 waits above the gate and the gate holds ball 2. So the gate
+ * stays open until ball 1 is past it ({@link #loadClock}); closed any earlier, only 3 fit. The ramp stops
+ * once ball 4 is seated ({@link #seatClock}), because a running ramp sometimes pushed ball 2 past the gate.
  * <p>
  * <b>Kicker sequence</b> (spec: it "pushes the last ball up into the flywheel, then drops back below the
  * ball path"): DOWN for the first {@link #KICK_DELAY_SEC} of a held feed while the open gate and the ramp
@@ -30,17 +33,49 @@ public final class RampControl {
      */
     public static final double KICK_PULSE_SEC = 0.5;
 
+    /**
+     * TUNE ON THE ROBOT: ramp time from ball 1 reaching the mouth sensor to closing the gate behind it. Too short
+     * and the gate stops ball 1 (only 3 fit); too long and ball 2 gets past as well. The path is about 250 mm at
+     * 0.96 m/s, so 0.26 s with no slip, less about 0.07 s for the gate to swing, plus a little for slip.
+     */
+    public static final double GATE_PASS_SEC = 0.25;
+    /** TUNE ON THE ROBOT: how long the ramp keeps running after ball 4 reaches the sensor (61 mm to its place). */
+    public static final double SEAT_SEC = 0.3;
+
     private RampControl() { }
 
-    public static double power(boolean wantIn, boolean wantOut, boolean feed) {
+    public static double power(boolean wantIn, boolean wantOut, boolean feed, boolean seated) {
         if (feed) return FEED_POWER;
         if (wantOut) return OUT_POWER;
-        if (wantIn) return IN_POWER;
+        if (wantIn && !seated) return IN_POWER;
         return 0;
     }
 
-    public static boolean gateOpen(boolean feed) {
-        return feed;
+    /**
+     * Open to feed, to spit out, and while loading until ball 1 is past. Without the sensor nothing says where
+     * ball 1 is, so the gate then stays closed while loading (3 balls).
+     */
+    public static boolean gateOpen(boolean feed, boolean wantOut, boolean hasSensor, double loadClock) {
+        return feed || wantOut || (hasSensor && loadClock < GATE_PASS_SEC);
+    }
+
+    /**
+     * Net seconds the ramp has driven up since ball 1 was counted, 0..{@link #GATE_PASS_SEC}. Running it
+     * backwards counts down again, and an empty robot resets it. {@code rampPower} is what ran during {@code dt}.
+     */
+    public static double loadClock(double clock, double dt, int count, double rampPower) {
+        if (count <= 0) return 0;
+        return Math.max(0, Math.min(GATE_PASS_SEC, clock + dt * Math.signum(rampPower)));
+    }
+
+    /** Seconds the ramp has driven up with 4 aboard; 0 whenever there are fewer. */
+    public static double seatClock(double clock, double dt, boolean full, double rampPower) {
+        if (!full) return 0;
+        return rampPower > 0 ? clock + dt : clock;
+    }
+
+    public static boolean seated(double seatClock) {
+        return seatClock >= SEAT_SEC;
     }
 
     /**

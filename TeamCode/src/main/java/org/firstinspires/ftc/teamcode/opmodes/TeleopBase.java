@@ -126,6 +126,7 @@ public abstract class TeleopBase extends RobotOpMode {
                 turret.getAngleDeg(), turret.isLockedOn() ? "LOCKED" : ""));
         telemetry.addData("Flywheel", String.format(Locale.US, "%.0f / %.0f rpm %s",
                 shooter.getRpm(), flywheelOn ? AutoBase.SHOT_RPM : 0, shooter.atSpeed() ? "READY" : ""));
+        telemetry.addData("Gate", intake.isGateOpen() ? "OPEN" : "CLOSED");
         telemetry.addData("Wedge", !wedge.isConnected() ? "NOT FOUND" : gamepad2.left_bumper ? "DOWN" : "stowed");
         telemetry.addData("Intake", intake.state() + (intake.hasSensor() ? " balls " + intake.count() : " (no sensor)"));
         telemetry.update();
