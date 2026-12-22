@@ -19,7 +19,7 @@ import java.util.Locale;
  * Without the sensor the intake still runs, but nothing stops it at 4 or spits the extra ball back out.
  * <p>
  * Two motors: the mouth ({@code frontIntake}, {@link IntakeControl}) and the ramp ({@code mainIntake}, goBILDA 5203,
- * {@link RampControl}); the ramp stops once the 4th ball is seated. The pinch gate
+ * {@link RampControl}); the ramp runs until the newest ball is seated, then waits for the next. The pinch gate
  * ({@code gate}) and kicker ({@code kicker}) are servos, both optional ({@code tryGet}).
  * <b>G403/G304:</b> neither servo is commanded until {@link #start()}; before that {@link #update} leaves them alone.
  * <p>
@@ -83,7 +83,7 @@ public class Intake {
         counter = new BallCounter(startCount);
         // Pre-loads are placed by hand: ball 1 above the gate, the rest below it.
         loadClock = startCount > 0 ? RampControl.GATE_PASS_SEC : 0;
-        seatClock = counter.full() ? RampControl.SEAT_SEC : 0;
+        seatClock = startCount > 0 ? RampControl.SEAT_SEC[1] : 0;   // the longest: already seated
     }
 
     /** Call from the OpMode's {@code start()}: first gate and kicker commands (gate as {@link #update} would, kicker down). */
@@ -107,13 +107,15 @@ public class Intake {
         lastNow = now;
         boolean feeding = RampControl.feeding(feed, shooterReady, feedClock);
         // The sensor drives its output high when a ball is inside its threshold.
-        if (sensor != null) counter.update(sensor.getState(), IntakeControl.countsDown(control.state(), wantOut));
+        boolean ballAtSensor = sensor != null && sensor.getState();
+        if (sensor != null) counter.update(ballAtSensor, IntakeControl.countsDown(control.state(), wantOut));
         boolean full = sensor != null && counter.full();
         power = control.update(now, wantIn, wantOut, full, motor.getVelocity() / FREE_TICKS_PER_SEC);
         motor.setPower(power);
         loadClock = RampControl.loadClock(loadClock, dt, counter.count(), rampPower);
-        seatClock = RampControl.seatClock(seatClock, dt, full, rampPower);
-        rampPower = RampControl.power(wantIn, wantOut, feeding, RampControl.seated(seatClock));
+        seatClock = RampControl.seatClock(seatClock, dt, ballAtSensor, counter.count(), rampPower);
+        boolean seated = sensor != null && RampControl.seated(seatClock, counter.count());
+        rampPower = RampControl.power(wantIn, wantOut, feeding, seated);
         ramp.setPower(rampPower);
         if (started) {
             setGate(RampControl.gateOpen(feeding, wantOut, sensor != null, loadClock));

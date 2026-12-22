@@ -58,13 +58,32 @@ public class RampControlTest {
     }
 
     @Test
-    public void rampRunsBrieflyAfterTheFourthBallThenSeats() {
-        double t = RampControl.seatClock(0, 0.02, true, 1);
-        assertFalse(RampControl.seated(t));
-        t = RampControl.seatClock(t, RampControl.SEAT_SEC, true, 1);
-        assertTrue(RampControl.seated(t));
-        assertTrue(RampControl.seated(RampControl.seatClock(t, 5.0, true, 0)));
-        assertFalse(RampControl.seated(RampControl.seatClock(t, 0.02, false, 1)));
+    public void rampRunsUntilEachBallIsSeatedThenWaitsForTheNext() {
+        for (int balls = 1; balls <= BallCounter.LIMIT; balls++) {
+            double t = RampControl.seatClock(9, 0.02, true, balls, 1);    // new ball at the sensor: start again
+            assertFalse(RampControl.seated(t, balls));
+            t = RampControl.seatClock(t, RampControl.SEAT_SEC[balls] - 0.01, false, balls, 1);
+            assertFalse(RampControl.seated(t, balls));
+            t = RampControl.seatClock(t, 0.02, false, balls, 1);
+            assertTrue(RampControl.seated(t, balls));
+            assertTrue(RampControl.seated(RampControl.seatClock(t, 5.0, false, balls, 0), balls));
+        }
+    }
+
+    @Test
+    public void rampKeepsRunningEmptyAndWhileTheSensorIsCovered() {
+        assertFalse(RampControl.seated(RampControl.seatClock(9, 1, false, 0, 1), 0));
+        assertEquals(0, RampControl.seatClock(9, 1, true, 1, 1), EPS);    // FLOWER: 4 touching balls count as 1
+    }
+
+    @Test
+    public void aFifthBallDoesNotRestartTheRamp() {
+        assertTrue(RampControl.seated(RampControl.seatClock(9, 0.02, true, BallCounter.LIMIT + 1, 0), BallCounter.LIMIT + 1));
+    }
+
+    @Test
+    public void rampRunsLongEnoughForBallOneToClearTheGate() {
+        assertTrue(RampControl.SEAT_SEC[1] > RampControl.GATE_PASS_SEC);
     }
 
     @Test

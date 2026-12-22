@@ -5,8 +5,9 @@ package org.firstinspires.ftc.teamcode.subsystems;
  * long as it is held.
  * <p>
  * <b>Loading 4</b> (robot test 2026-12-21): ball 1 waits above the gate and the gate holds ball 2. So the gate
- * stays open until ball 1 is past it ({@link #loadClock}); closed any earlier, only 3 fit. The ramp stops
- * once ball 4 is seated ({@link #seatClock}), because a running ramp sometimes pushed ball 2 past the gate.
+ * stays open until ball 1 is past it ({@link #loadClock}); closed any earlier, only 3 fit. The ramp
+ * runs only until the newest ball is seated ({@link #seatClock}), then waits for the next: left running, it pushed
+ * ball 2 past the gate when ball 3 came up behind it (robot logs, same day).
  * <p>
  * <b>Kicker sequence</b> (spec: it "pushes the last ball up into the flywheel, then drops back below the
  * ball path"): DOWN for the first {@link #KICK_DELAY_SEC} of a held feed while the open gate and the ramp
@@ -39,8 +40,12 @@ public final class RampControl {
      * 0.96 m/s, so 0.26 s with no slip, less about 0.07 s for the gate to swing, plus a little for slip.
      */
     public static final double GATE_PASS_SEC = 0.25;
-    /** TUNE ON THE ROBOT: how long the ramp keeps running after ball 4 reaches the sensor (61 mm to its place). */
-    public static final double SEAT_SEC = 0.3;
+    /**
+     * TUNE ON THE ROBOT: ramp time after ball 1..4 clears the sensor (index = ball count) to carry it to its place,
+     * about 260 / 208 / 134 / 61 mm on, with up to 0.1 s to spin up. Too long and it pushes ball 2 past the gate;
+     * too short and the ball stops low, until the next one restarts the ramp.
+     */
+    static final double[] SEAT_SEC = {0, 0.40, 0.30, 0.20, 0.15};
 
     private RampControl() { }
 
@@ -68,14 +73,18 @@ public final class RampControl {
         return Math.max(0, Math.min(GATE_PASS_SEC, clock + dt * Math.signum(rampPower)));
     }
 
-    /** Seconds the ramp has driven up with 4 aboard; 0 whenever there are fewer. */
-    public static double seatClock(double clock, double dt, boolean full, double rampPower) {
-        if (!full) return 0;
+    /**
+     * Seconds the ramp has driven up since the newest ball cleared the sensor. A ball at the sensor restarts it,
+     * except a 5th, which the mouth is spitting back out.
+     */
+    public static double seatClock(double clock, double dt, boolean ballAtSensor, int count, double rampPower) {
+        if (count <= 0 || (ballAtSensor && count <= BallCounter.LIMIT)) return 0;
         return rampPower > 0 ? clock + dt : clock;
     }
 
-    public static boolean seated(double seatClock) {
-        return seatClock >= SEAT_SEC;
+    /** The newest ball is in its place, so the ramp waits for the next one. Never true when empty. */
+    public static boolean seated(double seatClock, int count) {
+        return count > 0 && seatClock >= SEAT_SEC[Math.min(count, BallCounter.LIMIT)];
     }
 
     /**
