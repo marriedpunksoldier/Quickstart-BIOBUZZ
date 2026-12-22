@@ -38,15 +38,16 @@ public class Intake {
     private final DcMotorEx motor;
 
     /**
-     * Gate and kicker positions, measured on the robot with Servo Bench (2026-12-15; arms fitted at 0.5 with
+     * Gate and kicker positions, measured on the robot with Servo Bench (gate 2026-12-15; kicker 2026-12-21 on its
+     * new mount, each end 0.02 off its stop; arms fitted at 0.5 with
      * the servo programmer). <b>Never command past them:</b> the printed hard stops sit just beyond and would
      * take the overrun from a ~25 kgf·cm servo. Re-measure with Servo Bench if an arm is refitted.
      */
     /** Closed = in the ball path, holding the column back; open = swung out of the path to feed. */
     public static final double GATE_CLOSED = 0.53;
     public static final double GATE_OPEN = 0.47;
-    public static final double KICK_DOWN = 0.40;
-    public static final double KICK_UP = 0.74;
+    public static final double KICK_DOWN = 0.42;
+    public static final double KICK_UP = 0.78;
 
     private final DcMotorEx ramp;
     private final Servo gate;
