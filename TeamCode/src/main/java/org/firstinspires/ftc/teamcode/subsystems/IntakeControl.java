@@ -3,7 +3,9 @@ package org.firstinspires.ftc.teamcode.subsystems;
 /**
  * Intake roller logic with no SDK types, so it runs on a plain JVM.
  * <ul>
- *   <li><b>Spit when full:</b> holding intake with 4 balls aboard reverses the mouth at {@link #FULL_POWER} (TU05, 5+ is a penalty).</li>
+ *   <li><b>Stop when full:</b> with 4 balls aboard the mouth runs in for {@link #FULL_SEAT_SEC} to seat ball 4, then stops
+ *   and blocks a 5th (TU05, 5+ is a penalty). It can't reverse: it still grips ball 4 and would spit it out.</li>
+ *   <li><b>Feed:</b> runs in to push ball 4 into the ramp.</li>
  *   <li><b>Jam reverse:</b> if the roller runs below {@link #JAM_FRACTION} of free speed for
  *   {@link #JAM_SEC}, reverse for {@link #UNJAM_SEC}, then try again. After {@link #MAX_UNJAMS}
  *   tries in a row it stops ({@link State#JAMMED}) until the driver lets go of intake.</li>
@@ -13,7 +15,7 @@ package org.firstinspires.ftc.teamcode.subsystems;
  */
 public class IntakeControl {
 
-    public enum State { IDLE, IN, OUT, FULL, UNJAM, JAMMED }
+    public enum State { IDLE, IN, OUT, FULL, UNJAM, JAMMED, FEED }
 
     /** Below this share of free speed counts as stalled. */
     static final double JAM_FRACTION = 0.25;
@@ -27,22 +29,29 @@ public class IntakeControl {
     static final double IN_POWER = 1.0;
     static final double OUT_POWER = -1.0;
     static final double UNJAM_POWER = -0.6;
-    /** Full and still holding intake: the mouth spits the extra ball back out. */
-    static final double FULL_POWER = -0.6;
+    /**
+     * Full and still holding intake: run in this long, then stop. The sensor sees ball 4 about 25 mm before its place.
+     * TUNE ON THE ROBOT.
+     */
+    static final double FULL_SEAT_SEC = 0.25;
 
     private State state = State.IDLE;
     private double stallSince = -1;
     private double freeSince = -1;
     private double unjamUntil = 0;
+    private double fullSince = 0;
     private int unjams = 0;
 
     /**
      * @param now           seconds, any monotonic clock
      * @param speedFraction roller speed / free speed, positive = intaking
+     * @param feed          a feed needs the mouth ({@link RampControl#mouthFeeds}); only {@code wantOut} beats it
      * @return motor power, positive = intaking
      */
-    public double update(double now, boolean wantIn, boolean wantOut, boolean full, double speedFraction) {
+    public double update(double now, boolean wantIn, boolean wantOut, boolean full, boolean feed,
+                         double speedFraction) {
         if (wantOut) return idle(State.OUT, OUT_POWER);
+        if (feed) return idle(State.FEED, IN_POWER);
         if (!wantIn) return idle(State.IDLE, 0);
         if (state == State.JAMMED) return 0;
         if (state == State.UNJAM) {
@@ -50,9 +59,10 @@ public class IntakeControl {
             stallSince = -1;   // give it JAM_SEC to spin back up
         }
         if (full) {
+            if (state != State.FULL) fullSince = now;
             state = State.FULL;
             stallSince = -1;
-            return FULL_POWER;
+            return now - fullSince < FULL_SEAT_SEC ? IN_POWER : 0;
         }
         state = State.IN;
         if (speedFraction >= JAM_FRACTION) {
@@ -74,8 +84,7 @@ public class IntakeControl {
     }
 
     /**
-     * Whether a ball seen leaving the mouth counts down. Only a jam reverse or the driver's
-     * spit-out does; the FULL spit sends the rejected 5th ball back, which was never counted.
+     * Whether a ball seen at the mouth counts down: only when a jam reverse or the driver's spit-out runs it backwards.
      *
      * @param state state after the previous update
      */

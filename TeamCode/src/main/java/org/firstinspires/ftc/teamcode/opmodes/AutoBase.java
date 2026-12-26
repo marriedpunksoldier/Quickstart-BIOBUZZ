@@ -64,7 +64,7 @@ public abstract class AutoBase extends RobotOpMode {
     /**
      * Time-based until the column ball counter exists. Must cover the kicker sequence
      * ({@link RampControl#KICK_DELAY_SEC} + {@link RampControl#KICK_PULSE_SEC}) so FIRE ends with the kicker
-     * commanded down; the extra 0.9 s lets it get there (about 0.4 s) before the robot drives. AutoBaseTest checks it.
+     * commanded down; the extra 0.75 s lets it get there (about 0.4 s) before the robot drives. AutoBaseTest checks it.
      */
     static final double FIRE_SEC = 2.0;
     static final double WEDGE_DROP_SEC = 0.5;
@@ -229,12 +229,12 @@ public abstract class AutoBase extends RobotOpMode {
         stepStart = getRuntime();
     }
 
-    /** Run the ramp into the flywheel: opens the pinch gate, then pulses the kicker ({@link RampControl#kickerUp}). */
+    /** Run the ramp into the flywheel: opens the gate, then pulses the kicker ({@link RampControl#kickerUp}). */
     protected void setFeed(boolean on) {
         wantFeed = on;
     }
 
-    /** Intake mouth; spits back out at 4 balls and reverses out of jams ({@link Intake}). */
+    /** Intake mouth; stops at 4 balls and reverses out of jams ({@link Intake}). */
     protected void setIntake(boolean on) {
         wantIntake = on;
     }

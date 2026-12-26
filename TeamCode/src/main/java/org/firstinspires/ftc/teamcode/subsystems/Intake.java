@@ -16,10 +16,10 @@ import java.util.Locale;
  * ({@link IntakeControl}) and a ball count from a distance sensor at the mouth
  * ({@code intakeSensor}: a goBILDA 3124-0001-0001 laser distance sensor in digital mode on a
  * digital port, dial set to 50 mm before mounting (the pad covers it); {@link BallCounter}).
- * Without the sensor the intake still runs, but nothing stops it at 4 or spits the extra ball back out.
+ * Without the sensor the intake still runs, but nothing stops it at 4.
  * <p>
  * Two motors: the mouth ({@code frontIntake}, {@link IntakeControl}) and the ramp ({@code mainIntake}, goBILDA 5203,
- * {@link RampControl}); the ramp runs until the newest ball is seated, then waits for the next. The pinch gate
+ * {@link RampControl}); the ramp runs until the newest ball is seated, then waits for the next. The gate
  * ({@code gate}) and kicker ({@code kicker}) are servos, both optional ({@code tryGet}).
  * <b>G403/G304:</b> neither servo is commanded until {@link #start()}; before that {@link #update} leaves them alone.
  * <p>
@@ -38,14 +38,14 @@ public class Intake {
     private final DcMotorEx motor;
 
     /**
-     * Gate and kicker positions, measured on the robot with Servo Bench (gate 2026-12-15; kicker 2026-12-21 on its
+     * Gate and kicker positions, measured on the robot with Servo Bench (gate 2026-12-24, finger arm; kicker 2026-12-21 on its
      * new mount, each end 0.02 off its stop; arms fitted at 0.5 with
      * the servo programmer). <b>Never command past them:</b> the printed hard stops sit just beyond and would
      * take the overrun from a ~25 kgf·cm servo. Re-measure with Servo Bench if an arm is refitted.
      */
-    /** Closed = in the ball path, holding the column back; open = swung out of the path to feed. */
-    public static final double GATE_CLOSED = 0.53;
-    public static final double GATE_OPEN = 0.47;
+    /** Closed = finger in the channel above all 4 balls, holding them off the flywheel; open = swung out of the path to feed. */
+    public static final double GATE_CLOSED = 0.52;
+    public static final double GATE_OPEN = 0.44;
     public static final double KICK_DOWN = 0.42;
     public static final double KICK_UP = 0.78;
 
@@ -58,10 +58,11 @@ public class Intake {
     private double feedClock = 0;
     private boolean wasFeed = false;
     private double lastNow = Double.NaN;
-    /** {@link RampControl#loadClock} and {@link RampControl#seatClock}, and the ramp power they integrate. */
-    private double loadClock;
+    /** {@link RampControl#seatClock}, the ramp power it integrates, and the last count, to see a new ball. */
     private double seatClock;
     private double rampPower = 0;
+    private int lastCount;
+    private int lastRampTicks;
     private final DigitalChannel sensor;
     private final IntakeControl control = new IntakeControl();
     private final BallCounter counter;
@@ -77,25 +78,27 @@ public class Intake {
         ramp.setDirection(RAMP_DIRECTION);
         ramp.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         ramp.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        lastRampTicks = ramp.getCurrentPosition();
         gate = hardwareMap.tryGet(Servo.class, "gate");
         kicker = hardwareMap.tryGet(Servo.class, "kicker");
         sensor = hardwareMap.tryGet(DigitalChannel.class, "intakeSensor");
         if (sensor != null) sensor.setMode(DigitalChannel.Mode.INPUT);
         counter = new BallCounter(startCount);
-        // Pre-loads are placed by hand: ball 1 above the gate, the rest below it.
-        loadClock = startCount > 0 ? RampControl.GATE_PASS_SEC : 0;
+        // Pre-loads are placed by hand, all below the gate.
+        lastCount = startCount;
         seatClock = startCount > 0 ? RampControl.SEAT_SEC[1] : 0;   // the longest: already seated
     }
 
-    /** Call from the OpMode's {@code start()}: first gate and kicker commands (gate as {@link #update} would, kicker down). */
+    /** Call from the OpMode's {@code start()}: first gate and kicker commands (gate closed, kicker down). */
     public void start() {
         started = true;
-        setGate(RampControl.gateOpen(false, false, sensor != null, loadClock));
+        setGate(false);
         if (kicker != null) kicker.setPosition(KICK_DOWN);
     }
 
     /**
-     * Call every loop. {@code wantOut} wins over {@code wantIn}; {@code feed} wins over both on the ramp.
+     * Call every loop. {@code wantOut} wins over {@code wantIn}; {@code feed} wins over both on the ramp,
+     * and runs the mouth in until the kick, unless {@code wantOut}.
      * A held feed runs the kicker sequence ({@link RampControl#kickerUp}); releasing it after the whole
      * sequence sets the count to 0, as AUTO does after FIRE. {@code shooterReady} (the flywheel is at speed)
      * gates each ball: while it's false before the kick, the gate closes, the ramp holds and the clock waits.
@@ -109,17 +112,22 @@ public class Intake {
         boolean feeding = RampControl.feeding(feed, shooterReady, feedClock);
         // The sensor drives its output high when a ball is inside its threshold.
         boolean ballAtSensor = sensor != null && sensor.getState();
-        if (sensor != null) counter.update(ballAtSensor, IntakeControl.countsDown(control.state(), wantOut));
+        int rampTicks = ramp.getCurrentPosition();
+        double rampTurns = (rampTicks - lastRampTicks) / COUNTS_PER_REV;
+        lastRampTicks = rampTicks;
+        if (sensor != null) counter.update(ballAtSensor, IntakeControl.countsDown(control.state(), wantOut), rampTurns);
         boolean full = sensor != null && counter.full();
-        power = control.update(now, wantIn, wantOut, full, motor.getVelocity() / FREE_TICKS_PER_SEC);
+        power = control.update(now, wantIn, wantOut, full,
+                RampControl.mouthFeeds(feeding, feedClock), motor.getVelocity() / FREE_TICKS_PER_SEC);
         motor.setPower(power);
-        loadClock = RampControl.loadClock(loadClock, dt, counter.count(), rampPower);
-        seatClock = RampControl.seatClock(seatClock, dt, ballAtSensor, counter.count(), rampPower);
+        boolean newBall = counter.count() > lastCount;
+        lastCount = counter.count();
+        seatClock = RampControl.seatClock(seatClock, dt, ballAtSensor, newBall, counter.count(), rampPower);
         boolean seated = sensor != null && RampControl.seated(seatClock, counter.count());
         rampPower = RampControl.power(wantIn, wantOut, feeding, seated);
         ramp.setPower(rampPower);
         if (started) {
-            setGate(RampControl.gateOpen(feeding, wantOut, sensor != null, loadClock));
+            setGate(RampControl.gateOpen(feeding, wantOut));
             if (kicker != null) kicker.setPosition(RampControl.kickerUp(feed, feedClock) ? KICK_UP : KICK_DOWN);
         }
     }
@@ -145,7 +153,6 @@ public class Intake {
     /** After a volley, or when the drivers correct a miscount. */
     public void setCount(int n) {
         counter.set(n);
-        if (n >= 2) loadClock = RampControl.GATE_PASS_SEC;   // ball 1 must be above the gate already
     }
 
     public static final String LOG_HEADER =
