@@ -38,14 +38,10 @@ public class RampControlTest {
     }
 
     @Test
-    public void rampStopsAfterBallFourArrivesEvenThoughItStaysAtTheSensor() {
-        int full = BallCounter.LIMIT;
-        double t = RampControl.seatClock(9, 0.02, true, true, full, 1);
-        assertFalse(RampControl.seated(t, full));
-        t = RampControl.seatClock(t, RampControl.SEAT_SEC[full] - 0.01, true, false, full, 1);
-        assertFalse(RampControl.seated(t, full));
-        t = RampControl.seatClock(t, 0.02, true, false, full, 1);
-        assertTrue(RampControl.seated(t, full));
+    public void rampDoesNotRunForBallFour() {
+        // It can't grip ball 4 at the sensor, so it would only shove balls 1-3 into the finger.
+        double t = RampControl.seatClock(9, 0.02, true, true, BallCounter.LIMIT, 0);
+        assertTrue(RampControl.seated(t, BallCounter.LIMIT));
     }
 
     @Test

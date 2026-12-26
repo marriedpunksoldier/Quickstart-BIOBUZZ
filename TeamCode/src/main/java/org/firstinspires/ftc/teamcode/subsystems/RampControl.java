@@ -36,11 +36,12 @@ public final class RampControl {
 
     /**
      * TUNE ON THE ROBOT: ramp time to carry ball 1..4 (index = ball count) to its place under the closed gate. Balls 1-3
-     * count from clearing the sensor, about 208 / 134 / 61 mm on, with up to 0.1 s to spin up. Ball 4 stays at the
-     * sensor, so it counts from arriving. Too long and the ramp pushes on the finger; too short and a gap leaves
-     * no room for ball 4.
+     * count from clearing the sensor, about 208 / 134 / 61 mm on. The ramp coasts another 40-70 mm after power-off, and
+     * each later ball's run also lifts the ones above it. Ball 4 gets no ramp: it stops short of the first roller, so
+     * 0.25 s there only drove balls 1-3 into the finger at 4 A (robot logs 2026-12-26; free running is 2 A).
+     * Too long and ball 1 gets past the finger; too short and a gap leaves no room for ball 4.
      */
-    static final double[] SEAT_SEC = {0, 0.30, 0.20, 0.15, 0.25};
+    static final double[] SEAT_SEC = {0, 0.15, 0.08, 0.04, 0};
 
     private RampControl() { }
 
