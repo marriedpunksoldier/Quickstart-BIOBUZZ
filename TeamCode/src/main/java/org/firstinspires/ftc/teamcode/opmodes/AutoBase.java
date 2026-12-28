@@ -62,11 +62,11 @@ public abstract class AutoBase extends RobotOpMode {
     /** Placeholder until the shot table is checked on the bench. */
     static final double SHOT_RPM = 3000;
     /**
-     * Time-based until the column ball counter exists. Must cover the kicker sequence
-     * ({@link RampControl#KICK_DELAY_SEC} + {@link RampControl#KICK_PULSE_SEC}) so FIRE ends with the kicker
-     * commanded down; the extra 0.75 s lets it get there (about 0.4 s) before the robot drives. AutoBaseTest checks it.
+     * Time-based until the column ball counter exists. Must cover two kicks
+     * ({@link RampControl#volleyDone}) and end with the kicker commanded down, and outlast the slowest ball 4: 2.35 s in
+     * the robot logs of 2026-12-26, plus 0.25 s for the slow start. AutoBaseTest checks both.
      */
-    static final double FIRE_SEC = 2.0;
+    static final double FIRE_SEC = 3.3;
     static final double WEDGE_DROP_SEC = 0.5;
     static final double PULL_SEC = 1.5;
     /** Raise the wedge after this long even if the robot hasn't finished backing out of the FLOWER. Guess. */
@@ -130,8 +130,8 @@ public abstract class AutoBase extends RobotOpMode {
         // BACK_OFF finishes first: it gets the wedge out of the FLOWER, then this parks.
         if (getRuntime() > PARK_BY_SEC && step != Step.BACK_OFF && step.ordinal() < Step.PARK.ordinal()) park();
         runStep(getRuntime() - stepStart);
-        intake.update(getRuntime(), wantIntake, false, wantFeed, shooter.atSpeed());
-        shooter.update();   // indicator light
+        shooter.update();   // indicator light, readyToFeed
+        intake.update(getRuntime(), wantIntake, false, wantFeed, shooter.readyToFeed());
         follower.update();
 
         telemetry.addData("Step", step);

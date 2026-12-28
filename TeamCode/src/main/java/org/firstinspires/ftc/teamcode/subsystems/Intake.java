@@ -61,6 +61,8 @@ public class Intake {
     /** {@link RampControl#seatClock}, the ramp power it integrates, and the last count, to see a new ball. */
     private double seatClock;
     private double rampPower = 0;
+    /** {@link RampControl#runClock}. */
+    private double rampRun = 0;
     private int lastCount;
     private int lastRampTicks;
     private final DigitalChannel sensor;
@@ -99,12 +101,12 @@ public class Intake {
     /**
      * Call every loop. {@code wantOut} wins over {@code wantIn}; {@code feed} wins over both on the ramp,
      * and runs the mouth in until the kick, unless {@code wantOut}.
-     * A held feed runs the kicker sequence ({@link RampControl#kickerUp}); releasing it after the whole
-     * sequence sets the count to 0, as AUTO does after FIRE. {@code shooterReady} (the flywheel is at speed)
+     * A held feed runs the kicker sequence ({@link RampControl#kickerUp}); releasing it once the kick has
+     * started sets the count to 0 ({@link RampControl#releaseEmpties}), as AUTO does after FIRE. {@code shooterReady} (the flywheel is at speed)
      * gates each ball: while it's false before the kick, the gate closes, the ramp holds and the clock waits.
      */
     public void update(double now, boolean wantIn, boolean wantOut, boolean feed, boolean shooterReady) {
-        if (!feed && wasFeed && RampControl.volleyDone(feedClock)) counter.set(0);
+        if (!feed && wasFeed && RampControl.releaseEmpties(feedClock)) counter.set(0);
         double dt = Double.isNaN(lastNow) ? 0 : now - lastNow;
         feedClock = RampControl.feedClock(feedClock, wasFeed ? dt : 0, feed, shooterReady);
         wasFeed = feed;
@@ -116,6 +118,11 @@ public class Intake {
         double rampTurns = (rampTicks - lastRampTicks) / COUNTS_PER_REV;
         lastRampTicks = rampTicks;
         if (sensor != null) counter.update(ballAtSensor, IntakeControl.countsDown(control.state(), wantOut), rampTurns);
+        // Only while loading: the current read costs a few ms.
+        rampRun = RampControl.runClock(rampRun, dt, rampPower, feeding);
+        boolean pushing = sensor != null && rampRun >= RampControl.SPIN_UP_SEC
+                && RampControl.pushing(rampRun, ramp.getCurrent(CurrentUnit.AMPS));
+        if (pushing) counter.set(RampControl.countWhenPushing(counter.count(), ballAtSensor));
         boolean full = sensor != null && counter.full();
         power = control.update(now, wantIn, wantOut, full,
                 RampControl.mouthFeeds(feeding, feedClock), motor.getVelocity() / FREE_TICKS_PER_SEC);
@@ -123,8 +130,9 @@ public class Intake {
         boolean newBall = counter.count() > lastCount;
         lastCount = counter.count();
         seatClock = RampControl.seatClock(seatClock, dt, ballAtSensor, newBall, counter.count(), rampPower);
+        if (pushing) seatClock = RampControl.SEAT_SEC[1];   // the longest: wait for the next ball
         boolean seated = sensor != null && RampControl.seated(seatClock, counter.count());
-        rampPower = RampControl.power(wantIn, wantOut, feeding, seated);
+        rampPower = RampControl.power(wantIn, wantOut, feeding, seated, feedClock);
         ramp.setPower(rampPower);
         if (started) {
             setGate(RampControl.gateOpen(feeding, wantOut));
@@ -141,7 +149,7 @@ public class Intake {
         return gateOpen;
     }
 
-    /** The held feed has run the whole kicker sequence. */
+    /** The held feed has kicked twice ({@link RampControl#volleyDone}). */
     public boolean volleyDone() {
         return RampControl.volleyDone(feedClock);
     }

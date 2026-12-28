@@ -11,10 +11,10 @@ public class RampControlTest {
 
     @Test
     public void stopsOnceFullAndSeatedButStillFeedsAndSpits() {
-        assertEquals(1.0, RampControl.power(true, false, false, false), EPS);
-        assertEquals(0, RampControl.power(true, false, false, true), EPS);
-        assertEquals(1.0, RampControl.power(true, false, true, true), EPS);
-        assertEquals(-1.0, RampControl.power(true, true, false, true), EPS);
+        assertEquals(1.0, RampControl.power(true, false, false, false, 0), EPS);
+        assertEquals(0, RampControl.power(true, false, false, true, 0), EPS);
+        assertEquals(1.0, RampControl.power(true, false, true, true, SOFT), EPS);
+        assertEquals(-1.0, RampControl.power(true, true, false, true, 0), EPS);
     }
 
     @Test
@@ -44,6 +44,46 @@ public class RampControlTest {
         assertTrue(RampControl.seated(t, BallCounter.LIMIT));
     }
 
+    /** First trip time in a {seconds since the last row, amps} trace of a running ramp, or -1. */
+    private static double firstTrip(double[][] trace) {
+        double run = 0;
+        for (double[] row : trace) {
+            run = RampControl.runClock(run, row[0], 1, false);
+            if (RampControl.pushing(run, row[1])) return run;
+        }
+        return -1;
+    }
+
+    @Test
+    public void stopsPushingSoonAfterAMiscountedPairFillsTheColumn() {
+        // Robot log 2026-12-26 16:27:19: count said 2-3, the ramp pushed at 4 A for 0.35 s and ball 1 passed the finger.
+        double trip = firstTrip(new double[][] {{0, 2.7}, {.042, 3.3}, {.037, 2.4}, {.037, 2.5}, {.042, 3.9}, {.036, 4.2}});
+        assertEquals(0.158, trip, 0.001);
+    }
+
+    @Test
+    public void normalLoadingAndItsSpinUpSpikeAreNotPushing() {
+        // Same day, 15:45:34: balls 2 and 3 of a good run.
+        assertEquals(-1, firstTrip(new double[][] {{0, 3.7}, {.042, 3.0}, {.035, 2.4}, {.033, 2.1}, {.037, 1.9}}), EPS);
+        assertEquals(-1, firstTrip(new double[][] {{0, 1.0}, {.037, 3.7}, {.035, 2.6}, {.033, 2.4}, {.029, 2.5}}), EPS);
+    }
+
+    @Test
+    public void runClockRestartsWhenTheRampStopsReversesOrFeeds() {
+        assertEquals(0.05, RampControl.runClock(0.03, 0.02, 1, false), EPS);
+        assertEquals(0, RampControl.runClock(1, 0.02, 0, false), EPS);
+        assertEquals(0, RampControl.runClock(1, 0.02, -1, false), EPS);
+        assertEquals(0, RampControl.runClock(1, 0.02, 1, true), EPS);
+    }
+
+    @Test
+    public void aPushMeansFullIfABallIsAtTheSensorAndAtLeastThreeIfNot() {
+        assertEquals(4, RampControl.countWhenPushing(2, true));
+        assertEquals(5, RampControl.countWhenPushing(5, true));
+        assertEquals(3, RampControl.countWhenPushing(1, false));
+        assertEquals(3, RampControl.countWhenPushing(3, false));
+    }
+
     @Test
     public void rampKeepsRunningEmptyAndWhileTheSensorIsCovered() {
         assertFalse(RampControl.seated(RampControl.seatClock(9, 1, false, false, 0, 1), 0));
@@ -65,22 +105,61 @@ public class RampControlTest {
 
     @Test
     public void feedWinsOverOut() {
-        assertEquals(1.0, RampControl.power(true, true, true, false), EPS);
+        assertEquals(1.0, RampControl.power(true, true, true, false, SOFT), EPS);
         assertTrue(RampControl.gateOpen(true, true));
     }
 
     @Test
     public void idleHolds() {
-        assertEquals(0, RampControl.power(false, false, false, false), EPS);
+        assertEquals(0, RampControl.power(false, false, false, false, 0), EPS);
     }
 
     @Test
     public void outReverses() {
-        assertEquals(-1.0, RampControl.power(false, true, false, false), EPS);
+        assertEquals(-1.0, RampControl.power(false, true, false, false, 0), EPS);
     }
 
     private static final double DELAY = RampControl.KICK_DELAY_SEC;
     private static final double PULSE = RampControl.KICK_PULSE_SEC;
+    private static final double PERIOD = RampControl.KICK_PERIOD_SEC;
+    private static final double SOFT = RampControl.SOFT_FEED_SEC;
+
+    @Test
+    public void feedStartsSlowlyToSpaceBallsOneAndTwoThenRunsFull() {
+        double slow = RampControl.power(false, false, true, false, 0);
+        assertTrue(slow > 0 && slow < 1);
+        assertEquals(slow, RampControl.power(false, false, true, false, SOFT - 0.001), EPS);
+        assertEquals(1.0, RampControl.power(false, false, true, false, SOFT), EPS);
+    }
+
+    @Test
+    public void rampIsAtFullPowerBeforeTheFirstKick() {
+        assertTrue(SOFT < DELAY);
+    }
+
+    @Test
+    public void slowStartLeavesLoadingAndSpittingAtFullPower() {
+        assertEquals(1.0, RampControl.power(true, false, false, false, 0), EPS);
+        assertEquals(-1.0, RampControl.power(false, true, false, false, 0), EPS);
+    }
+
+    @Test
+    public void kickRepeatsWhileFeedIsHeld() {
+        // Robot log 2026-12-27 18:58:54: ball 4 arrived after the only kick and sat there until feed was pressed again.
+        for (int kick = 0; kick < 5; kick++) {
+            double up = DELAY + kick * PERIOD;
+            assertFalse(RampControl.kickerUp(true, up - 0.01));
+            assertTrue(RampControl.kickerUp(true, up + 0.01));
+            assertTrue(RampControl.kickerUp(true, up + PULSE - 0.01));
+            assertFalse(RampControl.kickerUp(true, up + PULSE + 0.01));
+        }
+    }
+
+    @Test
+    public void kickerHasTimeToDropClearOfTheBallPathBetweenKicks() {
+        double swingSec = 0.4;   // the 95 degree swing, see KICK_PULSE_SEC
+        assertTrue(PERIOD - PULSE >= swingSec + 0.2);
+    }
 
     @Test
     public void kickerIsDownForTheFirstKickDelayOfAFeed() {
@@ -99,7 +178,7 @@ public class RampControlTest {
     @Test
     public void kickerIsDownAfterThePulseWhileFeedIsStillHeld() {
         assertFalse(RampControl.kickerUp(true, DELAY + PULSE));
-        assertFalse(RampControl.kickerUp(true, DELAY + PULSE + 10));
+        assertFalse(RampControl.kickerUp(true, DELAY + PERIOD - 0.01));
     }
 
     @Test
@@ -128,7 +207,7 @@ public class RampControlTest {
     public void slowFlywheelClosesTheGateAndHoldsTheRampBeforeTheKick() {
         assertFalse(RampControl.feeding(true, false, 0.2));
         assertFalse(RampControl.gateOpen(RampControl.feeding(true, false, 0.2), false));
-        assertEquals(0, RampControl.power(false, false, RampControl.feeding(true, false, 0.2), false), EPS);
+        assertEquals(0, RampControl.power(false, false, RampControl.feeding(true, false, 0.2), false, 0.2), EPS);
     }
 
     @Test
@@ -139,8 +218,22 @@ public class RampControlTest {
     }
 
     @Test
-    public void volleyCountsAsDoneOnlyAfterTheWholeSequence() {
-        assertFalse(RampControl.volleyDone(DELAY + PULSE - 0.001));
-        assertTrue(RampControl.volleyDone(DELAY + PULSE));
+    public void volleyCountsAsDoneOnlyAfterTheSecondKick() {
+        assertFalse(RampControl.volleyDone(DELAY + PULSE));
+        assertFalse(RampControl.volleyDone(DELAY + PERIOD + PULSE - 0.001));
+        assertTrue(RampControl.volleyDone(DELAY + PERIOD + PULSE + 0.001));
+    }
+
+    @Test
+    public void releasingFeedOnceTheKickerHasStartedEmptiesTheCount() {
+        // Robot runs 19:35:02 and 19:36:44 on 2026-12-26: all 4 fired, feed let go before the kick ended, count stuck at 4.
+        assertTrue(RampControl.releaseEmpties(RampControl.KICK_DELAY_SEC));
+        assertTrue(RampControl.releaseEmpties(RampControl.KICK_DELAY_SEC + 0.2));
+    }
+
+    @Test
+    public void releasingFeedBeforeTheKickerKeepsTheCount() {
+        assertFalse(RampControl.releaseEmpties(0));
+        assertFalse(RampControl.releaseEmpties(RampControl.KICK_DELAY_SEC - 0.05));
     }
 }

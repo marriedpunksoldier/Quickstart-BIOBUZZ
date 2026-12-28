@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.pedropathing.math.Pose;
@@ -85,8 +86,15 @@ public class AutoBaseTest {
 
     @Test
     public void fireEndsWithTheKickerCommandedDown() {
-        assertTrue(AutoBase.FIRE_SEC >= RampControl.KICK_DELAY_SEC + RampControl.KICK_PULSE_SEC);
         assertTrue(RampControl.volleyDone(AutoBase.FIRE_SEC));
+        assertFalse(RampControl.kickerUp(true, AutoBase.FIRE_SEC));
+    }
+
+    @Test
+    public void fireLastsUntilTheSlowestBall4HasLeft() {
+        // 2.35 s in the robot logs of 2026-12-26 19:37, plus what the slow start of a feed adds to the kick delay (was 0.75)
+        double slowestBall4Sec = 2.35 + RampControl.KICK_DELAY_SEC - 0.75;
+        assertTrue(AutoBase.FIRE_SEC >= slowestBall4Sec + 0.5);
     }
 
     @Test

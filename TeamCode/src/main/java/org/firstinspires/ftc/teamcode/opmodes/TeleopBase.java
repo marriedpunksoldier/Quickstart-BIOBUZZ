@@ -62,7 +62,7 @@ public abstract class TeleopBase extends RobotOpMode {
     /** Trigger pull that counts as pressed. */
     private static final double TRIGGER_ON = 0.5;
 
-    /** Saves an intake log every run ({@link CsvLog}). Set to false for competition: it slows the loop a little. */
+    /** Saves an intake and flywheel log every run ({@link CsvLog}). Set to false for competition: it slows the loop a little. */
     private static final boolean LOG_INTAKE = true;
 
     protected LimelightSubsystem limelight;
@@ -103,7 +103,7 @@ public abstract class TeleopBase extends RobotOpMode {
         turret.center();   // first servo command, deliberately not in init()
         intake.start();    // gate and kicker too
         wedge.setDown(false);   // hold it stowed
-        if (LOG_INTAKE) log = new CsvLog("intake", Intake.LOG_HEADER);
+        if (LOG_INTAKE) log = new CsvLog("intake", Intake.LOG_HEADER + "," + Shooter.LOG_HEADER + ",feed");
     }
 
     @Override
@@ -115,7 +115,7 @@ public abstract class TeleopBase extends RobotOpMode {
         runIntake();
         wedge.setDown(gamepad2.left_bumper);   // hold = down, release = stowed
         if (log != null) {
-            log.line(intake.logRow(getRuntime()));
+            log.line(intake.logRow(getRuntime()) + "," + shooter.logRow() + "," + (gamepad1.right_bumper ? 1 : 0));
             telemetry.addData("Log", log.status());
         }
 
@@ -165,7 +165,7 @@ public abstract class TeleopBase extends RobotOpMode {
         lastDown = gamepad2.dpad_down;
         intake.update(getRuntime(),
                 gamepad1.right_trigger > TRIGGER_ON, gamepad1.left_trigger > TRIGGER_ON,
-                gamepad1.right_bumper, shooter.atSpeed());
+                gamepad1.right_bumper, shooter.readyToFeed());
     }
 
     /** Driver override on gamepad2 right stick X; auto-aim otherwise. */

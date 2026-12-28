@@ -6,6 +6,10 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+
+import java.util.Locale;
+
 /**
  * The flywheel: two bare goBILDA 5000-series motors, one on each end of the
  * shaft through 1:1 miters, so the left encoder reads the flywheel directly.
@@ -29,6 +33,12 @@ public class Shooter {
     /** "At speed" means within 2% of target, the bench sheet's recovery line. */
     static final double READY_FRACTION = 0.98;
 
+    /**
+     * Once feeding, a drop below 95% of target is a shot, and the feed waits for {@link #READY_FRACTION} again. Robot
+     * logs 2026-12-26 at 3000 RPM: 2914 at worst with no ball, 2700-2829 after nearly every shot, back in 0.2-0.3 s.
+     */
+    static final double SHOT_FRACTION = 0.95;
+
     /** DECODE's tested light positions (2025-26 TeleOp and AUTO). */
     public static final double INDICATOR_GREEN = 0.500;
     public static final double INDICATOR_OFF = 0.28;
@@ -37,6 +47,7 @@ public class Shooter {
     private final DcMotorEx right;
     private final Servo indicator;
     private double targetRpm = 0;
+    private boolean feedReady = false;
 
     public Shooter(HardwareMap hardwareMap) {
         left = hardwareMap.get(DcMotorEx.class, "shooterLeft");
@@ -51,8 +62,9 @@ public class Shooter {
         indicator = hardwareMap.tryGet(Servo.class, "indicator");   // missing light: the shooter still works
     }
 
-    /** Call every loop: the indicator is green while at speed, off otherwise. */
+    /** Call every loop, before {@link #readyToFeed}: the indicator is green while at speed, off otherwise. */
     public void update() {
+        feedReady = feedReady(feedReady, getRpm(), targetRpm);
         if (indicator != null) indicator.setPosition(atSpeed() ? INDICATOR_GREEN : INDICATOR_OFF);
     }
 
@@ -75,6 +87,28 @@ public class Shooter {
 
     public boolean atSpeed() {
         return isAtSpeed(getRpm(), targetRpm);
+    }
+
+    /** The feed may run: true from at speed until a shot slows the flywheel. Unlike {@link #atSpeed}, ignores wobble. */
+    public boolean readyToFeed() {
+        return feedReady;
+    }
+
+    static boolean feedReady(boolean wasReady, double rpm, double target) {
+        return isAtSpeed(rpm, target) || (wasReady && target > 0 && rpm >= SHOT_FRACTION * target);
+    }
+
+    public static final String LOG_HEADER = "fly_target,fly_left_rpm,fly_right_rpm,fly_left_amps,fly_right_amps,fly_ready";
+
+    /** One {@link #LOG_HEADER} row. Reads both motor currents, which costs a few ms: for tests, not matches. */
+    public String logRow() {
+        return formatLogRow(targetRpm, getRpm(), right.getVelocity() * 60.0 / COUNTS_PER_REV,
+                left.getCurrent(CurrentUnit.AMPS), right.getCurrent(CurrentUnit.AMPS));
+    }
+
+    static String formatLogRow(double target, double leftRpm, double rightRpm, double leftAmps, double rightAmps) {
+        return String.format(Locale.US, "%.0f,%.0f,%.0f,%.2f,%.2f,%d", target, leftRpm, rightRpm, leftAmps, rightAmps,
+                isAtSpeed(leftRpm, target) ? 1 : 0);
     }
 
     static boolean isAtSpeed(double rpm, double target) {
