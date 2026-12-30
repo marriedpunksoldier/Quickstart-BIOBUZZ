@@ -123,6 +123,7 @@ public abstract class AutoBase extends RobotOpMode {
         follower.setPose(alliance.pose(START));
         // Nothing moves in INIT (G304: motionless after INIT).
         telemetry.addData("Alliance", alliance);
+        telemetry.addData("Battery", battery.initStatus());
         telemetry.addData("Wedge", wedge.isConnected() ? "OK" : "NOT FOUND");
         telemetry.addData("Limelight", limelight.isConnected()
                 ? "OK" : "NOT FOUND (" + limelight.getInitError() + ") - will fire unaimed");
@@ -150,6 +151,7 @@ public abstract class AutoBase extends RobotOpMode {
         shooter.update();   // indicator light, readyToFeed
         intake.update(getRuntime(), wantIntake, false, wantFeed, shooter.readyToFeed());
         follower.update();
+        battery.update(getRuntime());
 
         telemetry.addData("Step", step);
         telemetry.addData("Volleys", volleys);
@@ -158,6 +160,7 @@ public abstract class AutoBase extends RobotOpMode {
         telemetry.addData("Blocked drives", blockedDrives.isEmpty() ? "none" : blockedDrives);
         telemetry.addData("Flywheel", String.format(Locale.US, "%.0f / %.0f rpm %s",
                 shooter.getRpm(), SHOT_RPM, shooter.atSpeed() ? "READY" : ""));
+        telemetry.addData("Battery", battery.status());
         telemetry.addData("Turret", turret.isLockedOn() ? "LOCKED" : "searching");
         telemetry.addData("Intake", intake.state() + (intake.hasSensor() ? " balls " + intake.count() : " (no sensor)"));
         telemetry.update();

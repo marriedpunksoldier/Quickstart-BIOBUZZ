@@ -22,6 +22,8 @@ public abstract class RobotOpMode extends OpMode {
 
     protected Follower follower;
 
+    protected Battery battery;
+
     protected RobotOpMode(Alliance alliance) {
         this.alliance = alliance;
     }
@@ -29,6 +31,7 @@ public abstract class RobotOpMode extends OpMode {
     /** Enable bulk caching and build the Follower. Call first in init(). */
     protected void initSubsystems() {
         enableBulkCaching(hardwareMap);
+        battery = new Battery(hardwareMap);
         follower = Constants.create(hardwareMap);
         if (follower == null) {
             throw new IllegalStateException(

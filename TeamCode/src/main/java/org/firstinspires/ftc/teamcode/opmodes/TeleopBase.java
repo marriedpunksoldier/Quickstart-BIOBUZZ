@@ -5,6 +5,7 @@ import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.teamcode.config.Alliance;
+import org.firstinspires.ftc.teamcode.robot.Battery;
 import org.firstinspires.ftc.teamcode.robot.CsvLog;
 import org.firstinspires.ftc.teamcode.robot.RobotOpMode;
 import org.firstinspires.ftc.teamcode.subsystems.DriveUtils;
@@ -92,6 +93,7 @@ public abstract class TeleopBase extends RobotOpMode {
         follower.setPose(startingPose());
         // Nothing moves in INIT: G403 forbids powered movement before TELEOP.
         telemetry.addData("Alliance", alliance);
+        telemetry.addData("Battery", battery.initStatus());
         telemetry.addData("Limelight", limelight.isConnected()
                 ? "OK" : "NOT FOUND (" + limelight.getInitError() + ") - driving still works");
         telemetry.update();
@@ -107,7 +109,8 @@ public abstract class TeleopBase extends RobotOpMode {
         turret.center();   // first servo command, deliberately not in init()
         intake.start();    // gate and kicker too
         wedge.setDown(false);   // hold it stowed
-        if (LOG_INTAKE) log = new CsvLog("intake", Intake.LOG_HEADER + "," + Shooter.LOG_HEADER + ",feed");
+        if (LOG_INTAKE) log = new CsvLog("intake", Intake.LOG_HEADER + "," + Shooter.LOG_HEADER + ",feed,"
+                + Battery.LOG_HEADER);
     }
 
     @Override
@@ -117,9 +120,11 @@ public abstract class TeleopBase extends RobotOpMode {
         runFlywheel();
         shooter.update();   // indicator light: green = at speed, safe to feed
         runIntake();
+        battery.update(getRuntime());
         wedge.setDown(gamepad2.left_bumper);   // hold = down, release = stowed
         if (log != null) {
-            log.line(intake.logRow(getRuntime()) + "," + shooter.logRow() + "," + (gamepad1.right_bumper ? 1 : 0));
+            log.line(intake.logRow(getRuntime()) + "," + shooter.logRow() + "," + (gamepad1.right_bumper ? 1 : 0)
+                    + "," + battery.logRow());
             telemetry.addData("Log", log.status());
         }
 
@@ -140,6 +145,7 @@ public abstract class TeleopBase extends RobotOpMode {
                 turret.getAngleDeg(), turret.isLockedOn() ? "LOCKED" : ""));
         telemetry.addData("Flywheel", String.format(Locale.US, "%s, set %.0f rpm, now %.0f %s",
                 flywheelOn ? "ON" : "OFF", shotRpm, shooter.getRpm(), shooter.atSpeed() ? "READY" : ""));
+        telemetry.addData("Battery", battery.status());
         telemetry.addData("Gate", intake.isGateOpen() ? "OPEN" : "CLOSED");
         telemetry.addData("Wedge", !wedge.isConnected() ? "NOT FOUND" : gamepad2.left_bumper ? "DOWN" : "stowed");
         telemetry.addData("Intake", intake.state() + (intake.hasSensor() ? " balls " + intake.count() : " (no sensor)"));
