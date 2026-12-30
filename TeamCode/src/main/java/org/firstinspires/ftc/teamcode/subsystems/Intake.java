@@ -63,6 +63,8 @@ public class Intake {
     private double rampPower = 0;
     /** {@link RampControl#runClock}. */
     private double rampRun = 0;
+    /** {@link RampControl#pushClock}. */
+    private double pushClock = -1;
     private int lastCount;
     private int lastRampTicks;
     private final DigitalChannel sensor;
@@ -120,8 +122,9 @@ public class Intake {
         if (sensor != null) counter.update(ballAtSensor, IntakeControl.countsDown(control.state(), wantOut), rampTurns);
         // Only while loading: the current read costs a few ms.
         rampRun = RampControl.runClock(rampRun, dt, rampPower, feeding);
-        boolean pushing = sensor != null && rampRun >= RampControl.SPIN_UP_SEC
-                && RampControl.pushing(rampRun, ramp.getCurrent(CurrentUnit.AMPS));
+        double rampAmps = sensor != null && rampRun >= RampControl.SPIN_UP_SEC ? ramp.getCurrent(CurrentUnit.AMPS) : 0;
+        pushClock = RampControl.pushClock(pushClock, dt, rampRun, rampAmps);
+        boolean pushing = RampControl.pushing(pushClock);
         if (pushing) counter.set(RampControl.countWhenPushing(counter.count(), ballAtSensor));
         boolean full = sensor != null && counter.full();
         power = control.update(now, wantIn, wantOut, full,

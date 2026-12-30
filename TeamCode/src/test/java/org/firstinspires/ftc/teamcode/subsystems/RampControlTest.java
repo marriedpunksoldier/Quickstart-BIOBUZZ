@@ -47,9 +47,11 @@ public class RampControlTest {
     /** First trip time in a {seconds since the last row, amps} trace of a running ramp, or -1. */
     private static double firstTrip(double[][] trace) {
         double run = 0;
+        double push = -1;
         for (double[] row : trace) {
             run = RampControl.runClock(run, row[0], 1, false);
-            if (RampControl.pushing(run, row[1])) return run;
+            push = RampControl.pushClock(push, row[0], run, row[1]);
+            if (RampControl.pushing(push)) return run;
         }
         return -1;
     }
@@ -58,7 +60,7 @@ public class RampControlTest {
     public void stopsPushingSoonAfterAMiscountedPairFillsTheColumn() {
         // Robot log 2026-12-26 16:27:19: count said 2-3, the ramp pushed at 4 A for 0.35 s and ball 1 passed the finger.
         double trip = firstTrip(new double[][] {{0, 2.7}, {.042, 3.3}, {.037, 2.4}, {.037, 2.5}, {.042, 3.9}, {.036, 4.2}});
-        assertEquals(0.158, trip, 0.001);
+        assertEquals(0.194, trip, 0.001);
     }
 
     @Test
@@ -66,6 +68,27 @@ public class RampControlTest {
         // Same day, 15:45:34: balls 2 and 3 of a good run.
         assertEquals(-1, firstTrip(new double[][] {{0, 3.7}, {.042, 3.0}, {.035, 2.4}, {.033, 2.1}, {.037, 1.9}}), EPS);
         assertEquals(-1, firstTrip(new double[][] {{0, 1.0}, {.037, 3.7}, {.035, 2.6}, {.033, 2.4}, {.029, 2.5}}), EPS);
+    }
+
+    @Test
+    public void oneBallClimbingTheV5FloorIsNotPushing() {
+        // Robot logs 2026-12-29/30: each of these made the count jump from 1 to 3 or 4 at the old 3.0 A limit.
+        assertEquals(-1, firstTrip(new double[][] {{.92, 1.7}, {.04, 1.8}, {.04, 2.1}, {.07, 2.7}, {.04, 3.3}}), EPS);
+        assertEquals(-1, firstTrip(new double[][] {{3.96, 1.9}, {.05, 2.2}, {.05, 2.9}, {.04, 3.1}}), EPS);
+        // The highest single reading, 3.6 A, with the belt too tight.
+        assertEquals(-1, firstTrip(new double[][] {{2.0, 2.4}, {.05, 2.2}, {.05, 3.6}, {.06, 2.7}}), EPS);
+    }
+
+    @Test
+    public void aPushMustLastWhateverTheLoopSpeed() {
+        assertEquals(-1, firstTrip(new double[][] {{1, 2}, {.01, 4}, {.01, 4}, {.01, 4}, {.01, 2}}), EPS);
+        assertTrue(firstTrip(new double[][] {{1, 2}, {.01, 4}, {.01, 4}, {.01, 4}, {.01, 4}, {.01, 4}}) > 0);
+    }
+
+    @Test
+    public void oneCountedBallNeverJumpsToAFullRamp() {
+        assertEquals(1, RampControl.countWhenPushing(1, true));
+        assertEquals(1, RampControl.countWhenPushing(1, false));
     }
 
     @Test
@@ -80,7 +103,8 @@ public class RampControlTest {
     public void aPushMeansFullIfABallIsAtTheSensorAndAtLeastThreeIfNot() {
         assertEquals(4, RampControl.countWhenPushing(2, true));
         assertEquals(5, RampControl.countWhenPushing(5, true));
-        assertEquals(3, RampControl.countWhenPushing(1, false));
+        assertEquals(3, RampControl.countWhenPushing(2, false));
+        assertEquals(3, RampControl.countWhenPushing(0, false));
         assertEquals(3, RampControl.countWhenPushing(3, false));
     }
 

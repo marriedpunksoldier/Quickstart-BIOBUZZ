@@ -64,10 +64,13 @@ public final class RampControl {
 
     /**
      * Ramp motor current that means it is pushing a full column into the gate's finger, once it has run
-     * {@link #SPIN_UP_SEC} (starting up also draws 3-4 A). Robot logs 2026-12-21 to 26, 79 ramp runs: loading balls 1-2 stays
-     * under 2.7 A, a full column draws 3-4.4. It only ever tripped with 3 or 4 balls aboard. Recheck if the ramp drive changes.
+     * {@link #SPIN_UP_SEC} (starting up also draws 3-4 A) and for {@link #PUSH_HOLD_SEC}. Was 3.0 A on one reading; on the V5
+     * floor one ball draws up to 3.4 A (3.6 with the belt too tight), which set the count to 3-4 (robot logs 2026-12-29/30).
+     * A full column draws 3.5-4.4 for two or more readings. Recheck if the ramp drive, floor or belt tension changes.
      */
-    static final double PUSH_AMPS = 3.0;
+    static final double PUSH_AMPS = 3.5;
+    /** The current must stay that high this long: two readings of a logging loop (about 0.04 s). One ball only spikes. */
+    static final double PUSH_HOLD_SEC = 0.03;
     static final double SPIN_UP_SEC = 0.12;
 
     private RampControl() { }
@@ -101,16 +104,24 @@ public final class RampControl {
         return rampPower > 0 && !feeding ? clock + dt : 0;
     }
 
+    /** Seconds the current has stayed at {@link #PUSH_AMPS} or more; 0 on its first high reading, -1 when it isn't. */
+    public static double pushClock(double clock, double dt, double runClock, double amps) {
+        if (runClock < SPIN_UP_SEC || amps < PUSH_AMPS) return -1;
+        return clock < 0 ? 0 : clock + dt;
+    }
+
     /** The ramp is shoving the balls into the finger: stop it, whatever the count says. */
-    public static boolean pushing(double runClock, double amps) {
-        return runClock >= SPIN_UP_SEC && amps >= PUSH_AMPS;
+    public static boolean pushing(double pushClock) {
+        return pushClock >= PUSH_HOLD_SEC;
     }
 
     /**
      * The count to use once {@link #pushing}: the column reaches from the finger down to a ball at the sensor (4), or to
-     * just above it (3). Touching balls can pass the sensor as one, so the count may be low.
+     * just above it (3). Touching balls can pass the sensor as one, so the count may be low. One counted ball stays 1: it
+     * can't fill the ramp, and if more are aboard the next ball's push corrects it.
      */
     public static int countWhenPushing(int count, boolean ballAtSensor) {
+        if (count == 1) return count;
         return Math.max(count, ballAtSensor ? BallCounter.LIMIT : BallCounter.LIMIT - 1);
     }
 
