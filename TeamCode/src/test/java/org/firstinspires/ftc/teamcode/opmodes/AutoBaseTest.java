@@ -15,6 +15,8 @@ public class AutoBaseTest {
 
     private static final double W = Alliance.FIELD_SIZE;
     private static final double HALF = AutoBase.HALF_ROBOT;
+    /** Raised CELL's opening from the field's middle line: CELL centre 9.42 + about 6.5 in outward. */
+    private static final double OPENING_FROM_MIDDLE = 15.92;
     private static final Pose[] POSES = {
             AutoBase.START, AutoBase.SHOOT, AutoBase.SHOOT_AUDIENCE, AutoBase.FLOWER_APPROACH, AutoBase.FLOWER,
             AutoBase.PARK};
@@ -62,11 +64,13 @@ public class AutoBaseTest {
     }
 
     @Test
-    public void audienceShotFacesTheOtherCellFromInsideTheShotTable() {
-        Pose s = AutoBase.SHOOT_AUDIENCE;
-        double range = Math.hypot(AutoBase.CELL_X - s.x(), AutoBase.CELL_Y_AUDIENCE - s.y());
-        assertTrue("range " + range, range >= 36 && range <= 92);
-        assertEquals(Math.atan2(AutoBase.CELL_Y_AUDIENCE - s.y(), AutoBase.CELL_X - s.x()), s.heading(), 1e-9);
+    public void audienceShotFacesTheOtherOpeningFromTheTestedRange() {
+        assertFacesOpeningFromTestedRange(AutoBase.SHOOT_AUDIENCE, W / 2 - OPENING_FROM_MIDDLE);
+    }
+
+    @Test
+    public void shotSpeedIsTheOneTestedAtThatRange() {
+        assertEquals(3100, AutoBase.SHOT_RPM, 0);   // 12 of 12 from 46 in, 2026-12-28 (3000: 9 of 16)
     }
 
     @Test
@@ -111,13 +115,15 @@ public class AutoBaseTest {
     }
 
     @Test
-    public void shootPoseFacesTheCellFromInsideTheShotTable() {
-        Pose s = AutoBase.SHOOT;
-        double dx = AutoBase.CELL_X - s.x();
-        double dy = AutoBase.CELL_Y - s.y();
-        double range = Math.hypot(dx, dy);
-        assertTrue("range " + range, range >= 36 && range <= 92);
+    public void shootPoseFacesTheOpeningFromTheTestedRange() {
+        assertFacesOpeningFromTestedRange(AutoBase.SHOOT, W / 2 + OPENING_FROM_MIDDLE);
+    }
+
+    /** Within 2 in of the 46 in we tested, with the front pointing at the raised CELL's opening. */
+    private static void assertFacesOpeningFromTestedRange(Pose s, double openingY) {
+        double range = Math.hypot(AutoBase.CELL_X - s.x(), openingY - s.y());
+        assertEquals("range " + range, 46, range, 2);
         Pose oneInchAhead = new Pose(s.x() + Math.cos(s.heading()), s.y() + Math.sin(s.heading()), 0);
-        assertEquals(range - 1, Math.hypot(AutoBase.CELL_X - oneInchAhead.x(), AutoBase.CELL_Y - oneInchAhead.y()), 1e-6);
+        assertEquals(range - 1, Math.hypot(AutoBase.CELL_X - oneInchAhead.x(), openingY - oneInchAhead.y()), 1e-6);
     }
 }

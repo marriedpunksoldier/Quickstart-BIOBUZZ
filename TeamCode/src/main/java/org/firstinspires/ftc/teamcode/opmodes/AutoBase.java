@@ -48,10 +48,15 @@ public abstract class AutoBase extends RobotOpMode {
 
     /** Against the rear wall on tile D6, facing the audience. MEASURE: keep clear of the rear FLOWER (G304.D). */
     static final Pose START = blue(84, Alliance.FIELD_SIZE - HALF_ROBOT, 270);
-    /** ~38 in from the CELL, inside the shot table's 36-92 in. */
-    static final Pose SHOOT = aimedAt(100, 114, CELL_Y);
+    /** The raised CELL's opening is this far outward (toward its end wall) from the CELL's middle. From CAD: MEASURE. */
+    static final double OPENING_OUT = 6.5;
+    /**
+     * 46 in from the opening, the range tested on the robot, but 45 deg to the side: the HIVE Shot Planner (Raptoria
+     * 25068) says fewer balls bounce back out from there than straight on. The 45 deg shot itself is not tested.
+     */
+    static final Pose SHOOT = aimedAt(116, 119.2, CELL_Y + OPENING_OUT);
     /** SHOOT reflected across the HIVE, for the audience CELL once the HIVE has TIPPED. */
-    static final Pose SHOOT_AUDIENCE = aimedAt(100, Alliance.FIELD_SIZE - 114, CELL_Y_AUDIENCE);
+    static final Pose SHOOT_AUDIENCE = aimedAt(116, Alliance.FIELD_SIZE - 119.2, CELL_Y_AUDIENCE - OPENING_OUT);
     /** MEASURE: the Blue FLOWER on the right wall; wedge stowed, about 8 in short of it. */
     static final Pose FLOWER_APPROACH = blue(119, 94.3, 0);
     /** MEASURE: robot pose with the wedge tongue under the FLOWER's bottom ball. */
@@ -59,8 +64,8 @@ public abstract class AutoBase extends RobotOpMode {
     /** Tile F2 LOADING ZONE: 6 in into the 11 in zone, 5 in off the wall (Q21: touching the wall loses LEAVE). */
     static final Pose PARK = blue(Alliance.FIELD_SIZE - 5 - HALF_ROBOT, 35.4, 90);
 
-    /** Placeholder until the shot table is checked on the bench. */
-    static final double SHOT_RPM = 3000;
+    /** 12 of 12 went in from 46 in straight on, 2026-12-28 (3000: 9 of 16). Only right for SHOOT's range. */
+    static final double SHOT_RPM = 3100;
     /**
      * Time-based until the column ball counter exists. Must cover two kicks
      * ({@link RampControl#volleyDone}) and end with the kicker commanded down, and outlast the slowest ball 4: 2.35 s in
@@ -248,9 +253,9 @@ public abstract class AutoBase extends RobotOpMode {
         return new Pose(x, y, Math.toRadians(headingDeg));
     }
 
-    /** A pose at (x, y) with the robot's front pointing at the CELL at (CELL_X, cellY). */
-    static Pose aimedAt(double x, double y, double cellY) {
-        return new Pose(x, y, Math.atan2(cellY - y, CELL_X - x));
+    /** A pose at (x, y) with the robot's front pointing at (CELL_X, targetY). */
+    static Pose aimedAt(double x, double y, double targetY) {
+        return new Pose(x, y, Math.atan2(targetY - y, CELL_X - x));
     }
 
     /**
