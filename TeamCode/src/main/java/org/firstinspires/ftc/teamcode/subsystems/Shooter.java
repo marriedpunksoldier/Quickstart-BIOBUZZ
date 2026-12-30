@@ -18,8 +18,6 @@ import java.util.Locale;
  * <p>
  * Optional {@code indicator}: the goBILDA RGB Indicator Light (3118-0808-0002) on a servo port, as in DECODE.
  * {@link #update()} shows green while the flywheel is at speed.
- * <p>
- * Never run on a robot.
  */
 public class Shooter {
 
@@ -39,6 +37,23 @@ public class Shooter {
      */
     static final double SHOT_FRACTION = 0.95;
 
+    /**
+     * Speed control gains (TUNE). The hub's defaults have no feedforward, so their integral overshot to 3343 RPM on
+     * spin-up and 3257 after a shot (target 3100, logs 2026-12-28). F should nearly hold the speed alone; P recovers from
+     * a shot; the small I trims the rest. F 16 was stable but settled at 3161 with no balls (log 2026-12-29 20:39), so
+     * 14.5 is an estimate from that log: check it with another no-ball run.
+     */
+    static final double VELOCITY_P = 80;
+    static final double VELOCITY_I = 0.6;
+    static final double VELOCITY_D = 0;
+    static final double VELOCITY_F = 14.5;
+
+    /** Driver speed steps. The usable window at 46 in is only about +-70 RPM, so 100 would jump over it. */
+    static final double RPM_STEP = 50;
+    static final double MIN_SHOT_RPM = 2000;
+    /** Highest speed a driver can pick; the wheel has never run above 3000 RPM, so go up in steps. */
+    static final double MAX_SHOT_RPM = 4000;
+
     /** DECODE's tested light positions (2025-26 TeleOp and AUTO). */
     public static final double INDICATOR_GREEN = 0.500;
     public static final double INDICATOR_OFF = 0.28;
@@ -56,6 +71,7 @@ public class Shooter {
             m.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
             // Coast down: braking a flywheel shocks the miters.
             m.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+            m.setVelocityPIDFCoefficients(VELOCITY_P, VELOCITY_I, VELOCITY_D, VELOCITY_F);
         }
         left.setDirection(LEFT_DIRECTION);
         right.setDirection(RIGHT_DIRECTION);
@@ -79,6 +95,11 @@ public class Shooter {
         double ticksPerSec = targetRpm * COUNTS_PER_REV / 60.0;
         left.setVelocity(ticksPerSec);
         right.setVelocity(ticksPerSec);
+    }
+
+    /** {@code rpm} moved by {@code steps} of {@link #RPM_STEP}, kept within the driver's limits. */
+    public static double stepRpm(double rpm, int steps) {
+        return Math.max(MIN_SHOT_RPM, Math.min(MAX_SHOT_RPM, rpm + steps * RPM_STEP));
     }
 
     public double getRpm() {

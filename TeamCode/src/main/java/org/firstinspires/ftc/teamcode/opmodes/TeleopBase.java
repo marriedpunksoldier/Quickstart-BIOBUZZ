@@ -27,8 +27,8 @@ import java.util.Locale;
  * spits out. Right bumper feeds: hold it for the whole kicker sequence (about 1.25 s); releasing it after that
  * sets the ball count to 0. Each ball waits for the flywheel to be at speed, so feed does nothing with it off.
  * <p>
- * gamepad2: right bumper toggles the flywheel (off at start, {@link AutoBase#SHOT_RPM} when on). Dpad up/down
- * corrects the ball count. Hold left bumper for the FLOWER wedge down; releasing it stows it, so back out of
+ * gamepad2: right bumper toggles the flywheel (off at start, {@link #START_RPM} when on). Dpad right/left
+ * changes its speed by 50 RPM, running or not. Dpad up/down corrects the ball count. Hold left bumper for the FLOWER wedge down; releasing it stows it, so back out of
  * the FLOWER first. Right stick X nudges the turret by hand. Otherwise the turret
  * auto-aims at our HIVE's upward CELL whenever the Limelight sees its tags,
  * and holds still when it doesn't.
@@ -62,6 +62,9 @@ public abstract class TeleopBase extends RobotOpMode {
     /** Trigger pull that counts as pressed. */
     private static final double TRIGGER_ON = 0.5;
 
+    /** Flywheel speed at the start of TeleOp. Separate from {@link AutoBase#SHOT_RPM}, which AUTO uses. */
+    private static final double START_RPM = 3100;
+
     /** Saves an intake and flywheel log every run ({@link CsvLog}). Set to false for competition: it slows the loop a little. */
     private static final boolean LOG_INTAKE = true;
 
@@ -70,7 +73,8 @@ public abstract class TeleopBase extends RobotOpMode {
     protected Intake intake;
     protected Shooter shooter;
     protected Wedge wedge;
-    private boolean lastUp, lastDown, lastFlywheel, flywheelOn;
+    private boolean lastUp, lastDown, lastFlywheel, flywheelOn, lastFaster, lastSlower;
+    private double shotRpm = START_RPM;
     private CsvLog log;
 
     protected TeleopBase(Alliance alliance) {
@@ -134,21 +138,28 @@ public abstract class TeleopBase extends RobotOpMode {
         telemetry.addData("tx", String.format(Locale.US, "%.1f deg", limelight.getTxDegrees()));
         telemetry.addData("Turret", String.format(Locale.US, "%.1f deg %s",
                 turret.getAngleDeg(), turret.isLockedOn() ? "LOCKED" : ""));
-        telemetry.addData("Flywheel", String.format(Locale.US, "%.0f / %.0f rpm %s",
-                shooter.getRpm(), flywheelOn ? AutoBase.SHOT_RPM : 0, shooter.atSpeed() ? "READY" : ""));
+        telemetry.addData("Flywheel", String.format(Locale.US, "%s, set %.0f rpm, now %.0f %s",
+                flywheelOn ? "ON" : "OFF", shotRpm, shooter.getRpm(), shooter.atSpeed() ? "READY" : ""));
         telemetry.addData("Gate", intake.isGateOpen() ? "OPEN" : "CLOSED");
         telemetry.addData("Wedge", !wedge.isConnected() ? "NOT FOUND" : gamepad2.left_bumper ? "DOWN" : "stowed");
         telemetry.addData("Intake", intake.state() + (intake.hasSensor() ? " balls " + intake.count() : " (no sensor)"));
         telemetry.update();
     }
 
-    /** gamepad2 right bumper toggles the flywheel between off and {@link AutoBase#SHOT_RPM}. */
+    /** gamepad2 right bumper toggles the flywheel; dpad right/left changes its speed one step per press. */
     private void runFlywheel() {
         if (gamepad2.right_bumper && !lastFlywheel) {
             flywheelOn = !flywheelOn;
-            shooter.setRpm(flywheelOn ? AutoBase.SHOT_RPM : 0);
+            shooter.setRpm(flywheelOn ? shotRpm : 0);
         }
         lastFlywheel = gamepad2.right_bumper;
+
+        int steps = (gamepad2.dpad_right && !lastFaster ? 1 : 0) - (gamepad2.dpad_left && !lastSlower ? 1 : 0);
+        lastFaster = gamepad2.dpad_right;
+        lastSlower = gamepad2.dpad_left;
+        if (steps == 0) return;
+        shotRpm = Shooter.stepRpm(shotRpm, steps);
+        if (flywheelOn) shooter.setRpm(shotRpm);
     }
 
     @Override

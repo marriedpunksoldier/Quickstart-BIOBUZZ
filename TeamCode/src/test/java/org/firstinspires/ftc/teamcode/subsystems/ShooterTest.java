@@ -41,6 +41,25 @@ public class ShooterTest {
     }
 
     @Test
+    public void speedButtonsMoveTheTargetFiftyRpmPerPress() {
+        assertEquals(3150, Shooter.stepRpm(3100, 1), 0);
+        assertEquals(3050, Shooter.stepRpm(3100, -1), 0);
+    }
+
+    @Test
+    public void speedButtonsStopAtTheLimits() {
+        assertEquals(Shooter.MAX_SHOT_RPM, Shooter.stepRpm(Shooter.MAX_SHOT_RPM, 1), 0);
+        assertEquals(Shooter.MIN_SHOT_RPM, Shooter.stepRpm(Shooter.MIN_SHOT_RPM, -1), 0);
+    }
+
+    @Test
+    public void feedforwardLeavesPowerForRecoveryAtTheFastestDriverSpeed() {
+        double fullPower = 32767;   // the hub's motor output scale
+        double ticksPerSec = Shooter.MAX_SHOT_RPM * Shooter.COUNTS_PER_REV / 60.0;
+        assertTrue(Shooter.VELOCITY_F * ticksPerSec < 0.95 * fullPower);
+    }
+
+    @Test
     public void logRowHasOneValuePerHeaderColumn() {
         String row = Shooter.formatLogRow(3000, 2914.3, 2957.1, 4.256, 3.9);
         assertEquals("3000,2914,2957,4.26,3.90,0", row);
