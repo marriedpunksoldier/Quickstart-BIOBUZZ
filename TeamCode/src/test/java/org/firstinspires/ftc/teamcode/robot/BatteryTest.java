@@ -28,6 +28,15 @@ public class BatteryTest {
     }
 
     @Test
+    public void tellsOurUsedBatteryFromAFreshOne() {
+        // Robot logs 2026-12-29 21:14:45 (used) and 21:13:15 (fresh), at rest.
+        sensorVolts = 12.52;
+        assertTrue(battery.initStatus().contains("LOW"));
+        sensorVolts = 13.29;
+        assertFalse(battery.initStatus().contains("LOW"));
+    }
+
+    @Test
     public void readsTheHubOnlyOncePerPeriod() {
         for (double t = 0; t < Battery.READ_PERIOD_SEC * 0.95; t += Battery.READ_PERIOD_SEC / 10) battery.update(t);
         assertEquals(1, reads);

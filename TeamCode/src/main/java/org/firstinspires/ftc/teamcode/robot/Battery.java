@@ -13,8 +13,11 @@ import java.util.function.DoubleSupplier;
  */
 public class Battery {
 
-    /** CHECK WITH OUR BATTERIES: below this at rest (INIT, nothing running), swap the battery before a match. */
-    static final double LOW_AT_REST_VOLTS = 12.5;
+    /**
+     * Below this at rest (INIT, nothing running), swap the battery before a match. Between our fresh battery (13.29 V)
+     * and a used one (12.52 V), robot logs 2026-12-29. One reading of each, so still rough.
+     */
+    static final double LOW_AT_REST_VOLTS = 12.8;
 
     /** Each reading is its own request to the hub (bulk caching doesn't cover it), so don't make one every loop. */
     static final double READ_PERIOD_SEC = 0.1;
