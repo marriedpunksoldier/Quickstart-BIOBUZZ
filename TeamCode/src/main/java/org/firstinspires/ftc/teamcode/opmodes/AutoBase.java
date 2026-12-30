@@ -80,6 +80,14 @@ public abstract class AutoBase extends RobotOpMode {
     static final double AIM_TIMEOUT_SEC = 1.0;
     /** Give up whatever we're doing and PARK; AUTO is 30 s. */
     static final double PARK_BY_SEC = 25.0;
+    /**
+     * A drive gets this long plus its distance at this speed before it counts as blocked: Pedro's own timeout only starts
+     * at the end of the path. Tuned top speeds are 54-65 in/s. Guesses: shorten them once AUTO has run.
+     */
+    static final double DRIVE_EXTRA_SEC = 2.0;
+    static final double DRIVE_SLOW_IN_PER_SEC = 25.0;
+    /** A blocked drive to SHOOT still fires from this close. The planner gives 90% or more at 2 in off. Guess. */
+    static final double SHOOT_NEAR_IN = 3.0;
 
     enum Step { DRIVE_TO_SHOOT, AIM, FIRE, TIP_CHECK, DRIVE_TO_FLOWER, DROP_WEDGE, PULL_FLOWER, BACK_OFF, PARK, DONE }
 
@@ -93,6 +101,10 @@ public abstract class AutoBase extends RobotOpMode {
 
     private Step step;
     private double stepStart;
+    /** Where the current drive ends (already rotated for RED) and how long it may take. */
+    private Pose driveTarget;
+    private double driveLimit;
+    private String blockedDrives = "";
     private int volleys = 0;
     private final TipWatch tipWatch = new TipWatch();
 
@@ -143,6 +155,7 @@ public abstract class AutoBase extends RobotOpMode {
         telemetry.addData("Volleys", volleys);
         telemetry.addData("HIVE", (tipWatch.tipped() ? "TIPPED" : "not tipped") + ", top CELL " + limelight.getTargetTags());
         telemetry.addData("Pose", follower.pose());
+        telemetry.addData("Blocked drives", blockedDrives.isEmpty() ? "none" : blockedDrives);
         telemetry.addData("Flywheel", String.format(Locale.US, "%.0f / %.0f rpm %s",
                 shooter.getRpm(), SHOT_RPM, shooter.atSpeed() ? "READY" : ""));
         telemetry.addData("Turret", turret.isLockedOn() ? "LOCKED" : "searching");
@@ -152,9 +165,16 @@ public abstract class AutoBase extends RobotOpMode {
 
     private void runStep(double t) {
         boolean arrived = !follower.following();
+        boolean blocked = !arrived && t > driveLimit;   // only means something while driving
         switch (step) {
             case DRIVE_TO_SHOOT:
-                if (arrived) enter(Step.AIM);
+                Step next = afterShootDrive(arrived, t, driveLimit, inchesToTarget());
+                if (blocked) noteBlocked();
+                if (next == Step.PARK) park();
+                if (next == Step.AIM) {
+                    if (blocked) follower.hold(follower.pose());   // stop pushing, or the robot moves while it fires
+                    enter(Step.AIM);
+                }
                 break;
             case AIM:
                 if (shooter.atSpeed() && (turret.isLockedOn() || t > AIM_TIMEOUT_SEC)) {
@@ -181,13 +201,18 @@ public abstract class AutoBase extends RobotOpMode {
                     setWedge(true);
                     setIntake(true);
                     enter(Step.DROP_WEDGE);
+                } else if (blocked) {
+                    noteBlocked();
+                    park();   // no balls left, so there is nothing else to do without the FLOWER
                 }
                 break;
             case DROP_WEDGE:
                 if (t > WEDGE_DROP_SEC) driveTo(FLOWER, Step.PULL_FLOWER);
                 break;
             case PULL_FLOWER:
-                if (arrived && t > PULL_SEC) backOff();
+                // Touching the FLOWER can stop the robot just short, so time counts as arriving.
+                if (blocked) noteBlocked();
+                if (blocked || (arrived && t > PULL_SEC)) backOff();
                 break;
             case BACK_OFF:
                 if (arrived || t > BACK_OFF_SEC) {
@@ -225,8 +250,31 @@ public abstract class AutoBase extends RobotOpMode {
     }
 
     private void driveTo(Pose bluePose, Step next) {
-        follower.follow(Paths.line(follower.pose(), alliance.pose(bluePose)));
+        driveTarget = alliance.pose(bluePose);
+        driveLimit = driveLimitSec(inchesToTarget());
+        follower.follow(Paths.line(follower.pose(), driveTarget));
         enter(next);
+    }
+
+    private double inchesToTarget() {
+        Pose p = follower.pose();
+        return Math.hypot(driveTarget.x() - p.x(), driveTarget.y() - p.y());
+    }
+
+    private void noteBlocked() {
+        blockedDrives += (blockedDrives.isEmpty() ? "" : ", ") + step;
+    }
+
+    /** Longest a drive of this length may take before we call it blocked. */
+    static double driveLimitSec(double inches) {
+        return DRIVE_EXTRA_SEC + inches / DRIVE_SLOW_IN_PER_SEC;
+    }
+
+    /** What follows the drive to SHOOT: keep driving, fire, or PARK if we ran out of time too far away to score. */
+    static Step afterShootDrive(boolean arrived, double t, double limitSec, double inchesOff) {
+        if (arrived) return Step.AIM;
+        if (t <= limitSec) return Step.DRIVE_TO_SHOOT;
+        return inchesOff <= SHOOT_NEAR_IN ? Step.AIM : Step.PARK;
     }
 
     private void enter(Step next) {

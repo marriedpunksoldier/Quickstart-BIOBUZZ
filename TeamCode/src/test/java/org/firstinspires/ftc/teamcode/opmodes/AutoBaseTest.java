@@ -89,6 +89,39 @@ public class AutoBaseTest {
     }
 
     @Test
+    public void driveLimitLeavesAnUnblockedDriveTwiceTheTimeItNeeds() {
+        // Tuned top speed sideways is 54 in/s (Constants); plan on half of it, plus 0.5 s to speed up and slow down.
+        for (double inches : new double[] {8, 25, 35, 72}) {
+            double normalSec = 0.5 + inches / 27;
+            assertTrue(inches + " in", AutoBase.driveLimitSec(inches) >= Math.min(2 * normalSec, normalSec + 1.5));
+        }
+    }
+
+    @Test
+    public void everyBlockedDriveStillLeavesTimeToPark() {
+        double slowest = AutoBase.driveLimitSec(inches(AutoBase.START, AutoBase.SHOOT))
+                + AutoBase.driveLimitSec(inches(AutoBase.SHOOT, AutoBase.FLOWER_APPROACH))
+                + AutoBase.AIM_TIMEOUT_SEC + AutoBase.FIRE_SEC + AutoBase.TIP_WAIT_SEC;
+        assertTrue("" + slowest, slowest < AutoBase.PARK_BY_SEC);
+    }
+
+    @Test
+    public void shootDriveKeepsGoingUntilItArrivesOrRunsOutOfTime() {
+        assertEquals(AutoBase.Step.DRIVE_TO_SHOOT, AutoBase.afterShootDrive(false, 1.0, 3.0, 20));
+        assertEquals(AutoBase.Step.AIM, AutoBase.afterShootDrive(true, 1.0, 3.0, 0.1));
+    }
+
+    @Test
+    public void blockedShootDriveFiresOnlyWhenCloseEnough() {
+        assertEquals(AutoBase.Step.AIM, AutoBase.afterShootDrive(false, 3.1, 3.0, AutoBase.SHOOT_NEAR_IN));
+        assertEquals(AutoBase.Step.PARK, AutoBase.afterShootDrive(false, 3.1, 3.0, AutoBase.SHOOT_NEAR_IN + 0.1));
+    }
+
+    private static double inches(Pose a, Pose b) {
+        return Math.hypot(a.x() - b.x(), a.y() - b.y());
+    }
+
+    @Test
     public void fireEndsWithTheKickerCommandedDown() {
         assertTrue(RampControl.volleyDone(AutoBase.FIRE_SEC));
         assertFalse(RampControl.kickerUp(true, AutoBase.FIRE_SEC));
